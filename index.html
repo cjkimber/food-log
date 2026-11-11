@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Food Log">
+<meta name="theme-color" content="#1F2024">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Food Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1F2024; --surface:#2A2B31; --surface-2:#35363D; --line:#45464E;
+  --text:#FFFFFF; --accent:#7FB2F0; --accent-ink:#0E1B2E;
+  --green:#1E8449; --green-edge:#40C977; --red:#FF5A5F; --off:#3A3B42;
+  --display:"Bricolage Grotesque",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:17px/1.45 var(--body);
+  padding-top:env(safe-area-inset-top,0px);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:640px;margin:0 auto;padding:10px 18px calc(110px + env(safe-area-inset-bottom,0px))}
+
+h1{font-family:var(--display);font-weight:700;font-size:38px;line-height:1.02;letter-spacing:-.015em;margin:0}
+h2{font-family:var(--display);font-weight:600;font-size:20px;margin:30px 0 12px}
+p{margin:0}
+.sub{margin-top:5px;font-size:15px}
+
+.head{display:flex;align-items:center;gap:12px;padding:14px 0 6px}
+.head .titles{flex:1;min-width:0}
+.arrow{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);display:grid;place-items:center;padding:0}
+.arrow svg{width:22px;height:22px;stroke:var(--text);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.arrow:disabled{opacity:.25}
+
+.boxes{display:flex;flex-wrap:wrap;gap:10px}
+.box{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:58px;padding:10px 16px;
+  border-radius:16px;border:2px solid transparent;background:none;font-weight:650;font-size:16px;text-align:left;max-width:100%;
+  transition:transform .12s}
+.box small{font-weight:400;font-size:13px}
+.box.green{background:var(--green);border-color:var(--green-edge)}
+.box.red{border-color:var(--red)}
+.box.prepped{border:2px dashed var(--accent)}
+.box.mini{min-height:0;padding:5px 11px;border-radius:10px;font-size:14px;font-weight:600}
+.plan-item{flex-direction:row;align-items:center;gap:10px;padding-right:6px}
+.plan-item .x{border:0;background:var(--surface-2);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;padding:0}
+.plan-item .x svg{width:14px;height:14px;stroke:var(--text);stroke-width:2.6;fill:none;stroke-linecap:round}
+
+.empty{font-size:15px}
+.note{margin-top:10px;font-size:15px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:34px}
+.btn{border:0;border-radius:14px;padding:15px 18px;font-weight:700;font-size:16px;background:var(--accent);color:var(--accent-ink);transition:transform .12s}
+.btn.ghost{background:var(--surface-2);color:var(--text)}
+.btn.danger{background:none;border:1.5px solid var(--red);color:var(--text)}
+.btn.wide{width:100%;margin-top:12px}
+.btn:active,.box:active,.pick:active,.card:active{transform:scale(.97)}
+.btn.small{padding:10px 14px;font-size:15px}
+
+.toggle-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:14px;padding:12px 16px;margin-top:16px;position:relative}
+.toggle-row input{position:absolute;opacity:0;pointer-events:none}
+.switch{flex:none;width:50px;height:30px;border-radius:15px;background:var(--off);position:relative;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle-row input:checked + .switch{background:var(--accent)}
+.toggle-row input:checked + .switch::after{transform:translateX(20px)}
+.toggle-row input:focus-visible + .switch{outline:2px solid var(--accent);outline-offset:2px}
+
+.seg{display:flex;background:var(--surface);border-radius:12px;padding:4px;gap:4px;margin-top:14px}
+.seg button{flex:1;background:none;border:0;padding:9px 4px;border-radius:9px;font-weight:600;font-size:15px}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+
+/* Meals */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.card{background:var(--surface);border:0;border-radius:18px;overflow:hidden;padding:0;text-align:left;display:flex;flex-direction:column;transition:transform .12s}
+.card .pic{aspect-ratio:4/3;width:100%;object-fit:cover;display:block;background:var(--surface-2)}
+.card .ph{aspect-ratio:4/3;display:grid;place-items:center;background:var(--surface-2);font-family:var(--display);font-size:44px;font-weight:700}
+.card .meta{padding:10px 12px 12px}
+.card .meta b{display:block;font-weight:650;font-size:15px;line-height:1.25}
+.card .meta small{font-size:13px}
+.card.archived{opacity:.55}
+.link{background:none;border:0;padding:12px 0;font-weight:600;color:var(--accent);margin-top:18px}
+.head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 0 6px}
+
+/* Week */
+.summary{font-family:var(--display);font-size:24px;font-weight:600;margin-top:18px;line-height:1.2}
+.wk{margin-top:14px}
+.wk-row{width:100%;display:grid;grid-template-columns:50px 1fr;gap:12px;align-items:start;padding:13px 0;background:none;border:0;border-bottom:1px solid var(--line);text-align:left}
+.wk-row:last-child{border-bottom:0}
+.wk-day b{display:block;font-family:var(--display);font-weight:700;font-size:17px;line-height:1.1}
+.wk-day small{font-size:14px}
+.wk-row .boxes{gap:7px}
+.wk-row.is-off .box{opacity:.45}
+.chip{display:inline-block;padding:5px 11px;border-radius:10px;background:var(--off);font-size:14px;font-weight:600}
+.empty-inline{font-size:14px;padding-top:4px}
+textarea{width:100%;min-height:140px;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;resize:vertical;font-size:16px;line-height:1.5}
+textarea:focus{border-color:var(--accent);outline:none}
+.status{font-size:14px;margin-top:6px;min-height:20px}
+
+/* Progress */
+.chart{background:var(--surface);border-radius:18px;padding:14px 8px 8px;margin-top:18px}
+.chart svg{width:100%;height:auto;display:block}
+.caption{margin-top:16px;font-size:16px}
+.caption p+p{margin-top:6px}
+
+/* Sheets */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sheet{background:var(--surface);width:100%;max-width:640px;border-radius:22px 22px 0 0;
+  padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto;overscroll-behavior:contain}
+.sheet.enter{animation:up .24s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.sheet-title{font-family:var(--display);font-weight:700;font-size:26px;margin:0 0 4px;line-height:1.1}
+.field{display:block;margin-top:18px}
+.field > span{display:block;font-weight:600;font-size:15px;margin-bottom:8px}
+.field input[type=text],.field input[type=password]{width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;font-size:17px}
+.field input:focus{border-color:var(--accent);outline:none}
+.field .seg{margin-top:0;background:var(--bg)}
+.row{display:flex;gap:10px;margin-top:10px}
+.row .btn{flex:1}
+.photo{width:100%;border-radius:14px;display:block;max-height:280px;object-fit:cover;margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip-btn{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 14px;font-weight:600;font-size:15px}
+.chip-btn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pick-list{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.pick{display:flex;align-items:center;gap:12px;width:100%;background:var(--bg);border:0;border-radius:14px;padding:8px 12px 8px 8px;text-align:left;transition:transform .12s}
+.thumb{flex:none;width:52px;height:52px;border-radius:11px;object-fit:cover;background:var(--surface-2)}
+.thumb.ph{display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:22px}
+.pick-name{flex:1;font-weight:600}
+.pill{flex:none;font-size:13px;font-weight:700;padding:4px 9px;border-radius:9px;background:var(--green);border:1.5px solid var(--green-edge)}
+.detail-lines{margin-top:12px}
+.detail-lines p{margin-top:6px}
+
+/* Nav, toast, saving */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;
+  padding-bottom:env(safe-area-inset-bottom,0px);z-index:40}
+nav .in{display:flex;width:100%;max-width:640px}
+nav button{flex:1;background:none;border:0;padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600}
+nav svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--accent)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#fff;color:var(--bg);border-radius:14px;padding:12px 8px 12px 16px;display:flex;align-items:center;gap:12px;
+  width:max-content;max-width:calc(100% - 32px);font-weight:600;font-size:15px;transition:opacity .2s,transform .2s;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+body.sheet-open #toast{bottom:auto;top:calc(14px + env(safe-area-inset-top,0px))}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast span{padding-right:8px}
+#toast button{border:0;background:var(--bg);color:#fff;border-radius:10px;padding:7px 12px;font-weight:700;font-size:14px}
+#saving{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;width:9px;height:9px;border-radius:50%;background:var(--accent);
+  opacity:0;transition:opacity .2s;z-index:45}
+body.saving #saving{opacity:1;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div id="saving" aria-hidden="true"></div>
+<main id="app"></main>
+<div id="sheet"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+
+<nav aria-label="Sections"><div class="in">
+  <button data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Today</button>
+  <button data-tab="plan"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Plan</button>
+  <button data-tab="meals"><svg viewBox="0 0 24 24"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M9 7.5c0-1.6 1.5-1.6 1.5-3.5M14 7.5c0-1.6 1.5-1.6 1.5-3.5"/></svg>My meals</button>
+  <button data-tab="week"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Week</button>
+  <button data-tab="progress"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></svg>Progress</button>
+</div></nav>
+
+<script>
+/* ===== Settings: paste your Apps Script web app URL here ===== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbx1ggG4Gn8F0Jkq1K-482VMRrWXk9zYiSJR9WbRP5Wm2utdhV-Wr74IGzRB6i3kJdDS/exec';
+
+const CATS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+const REASONS = ['Hungry', 'No prep done', 'Unmotivated', 'Other'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const C = { green:'#40C977', accent:'#7FB2F0', line:'#45464E', bg:'#2A2B31' };
+
+/* ---------- Small helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseD = s => { const a = s.split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]); };
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
+const weekStartOf = s => { const d = parseD(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
+const nowTime = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const nice = s => { const d = parseD(s); return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; };
+const short = s => { const d = parseD(s); return d.getDate() + ' ' + MONTHS[d.getMonth()]; };
+const dayName = s => DAYS[parseD(s).getDay()];
+function relName(s) {
+  const t = today();
+  if (s === t) return 'Today';
+  if (s === addDays(t, -1)) return 'Yesterday';
+  if (s === addDays(t, 1)) return 'Tomorrow';
+  return dayName(s);
+}
+function guessCat() { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 20 ? 'Dinner' : 'Snack'; }
+const chevron = dir => `<svg viewBox="0 0 24 24"><path d="${dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+
+/* ---------- State ---------- */
+const S = { meals: [], log: [], plan: [], days: {}, weeks: {} };
+const UI = {
+  tab: 'today', viewDate: today(), planDate: addDays(today(), 1), weekStart: weekStartOf(today()),
+  mealCat: guessCat(), showArchived: false, chartType: 'line', chartMode: 'pct', sheet: null, sheetFresh: false
+};
+
+function applyData(d) {
+  S.meals = (d.meals || []).map(m => Object.assign({}, m, { archived: m.archived === 'TRUE' || m.archived === true }));
+  S.log = d.log || [];
+  S.plan = d.plan || [];
+  S.days = {}; (d.days || []).forEach(r => { if (r.off === 'TRUE' || r.off === true) S.days[r.date] = true; });
+  S.weeks = {}; (d.weeks || []).forEach(r => { S.weeks[r.weekStart] = r.notes; });
+}
+function saveCache() {
+  try {
+    localStorage.setItem('fl_cache', JSON.stringify({
+      meals: S.meals.map(m => ({ id: m.id, name: m.name, category: m.category, photoId: m.photoId, archived: m.archived, created: m.created })),
+      log: S.log, plan: S.plan,
+      days: Object.keys(S.days).map(date => ({ date, off: true })),
+      weeks: Object.keys(S.weeks).map(weekStart => ({ weekStart, notes: S.weeks[weekStart] }))
+    }));
+  } catch (e) {}
+}
+function loadCache() { try { const c = JSON.parse(localStorage.getItem('fl_cache') || 'null'); if (c) applyData(c); } catch (e) {} }
+
+/* ---------- Talking to Google ---------- */
+let pending = 0;
+async function api(action, payload) {
+  if (!API_URL || API_URL.indexOf('PASTE') === 0) throw new Error('nourl');
+  pending++; document.body.classList.add('saving');
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action }, payload || {}))
+    });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error);
+    return j.data;
+  } finally {
+    pending--; if (!pending) document.body.classList.remove('saving');
+  }
+}
+// Every call goes through one queue so changes reach the Sheet in the order you made them.
+let queue = Promise.resolve();
+function send(action, payload) { const p = queue.then(() => api(action, payload)); queue = p.catch(() => {}); return p; }
+function save(action, payload) {
+  saveCache();
+  return send(action, payload).then(r => { saveCache(); return r; }).catch(e => {
+    if (e.message !== 'nourl') { toast('That didn’t save. Check your signal, then try again.'); refresh(); }
+    return null;
+  });
+}
+let renderWaiting = false;
+function softRender() {
+  const a = document.activeElement;
+  if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'checkbox'))) { renderWaiting = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => { if (renderWaiting) { renderWaiting = false; setTimeout(render, 0); } });
+async function refresh() {
+  try { applyData(await send('getAll')); saveCache(); softRender(); }
+  catch (e) {
+    if (e.message === 'nourl') showSetup();
+    else toast('Couldn’t reach Google. Showing your last saved data.');
+  }
+}
+
+/* ---------- Data lookups ---------- */
+const mealById = id => S.meals.find(m => m.id === id);
+const logsFor = date => S.log.filter(l => l.date === date).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+const planFor = date => S.plan.filter(p => p.date === date).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+function useCounts() { const c = {}; S.log.forEach(l => { if (l.mealId) c[l.mealId] = (c[l.mealId] || 0) + 1; }); return c; }
+const byUse = c => (a, b) => (c[b.id] || 0) - (c[a.id] || 0) || a.name.localeCompare(b.name);
+function photoUrl(m) {
+  if (!m) return '';
+  if (m.photoLocal) return m.photoLocal;
+  return m.photoId ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(m.photoId) + '&sz=w800' : '';
+}
+function thumb(m, cls) {
+  const u = photoUrl(m);
+  return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy">`
+           : `<span class="${cls} ph">${esc((m.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+}
+
+function weekStats(ws) {
+  let green = 0, red = 0, daysOn = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i);
+    if (S.days[d]) continue;
+    const L = logsFor(d);
+    if (L.length) daysOn++;
+    L.forEach(l => { if (l.kind === 'bank') green++; else red++; });
+  }
+  const total = green + red;
+  return { green, red, daysOn, total, pct: total ? Math.round(green / total * 100) : null };
+}
+
+/* ---------- Actions ---------- */
+function newEntry(fields) {
+  const date = UI.viewDate;
+  return Object.assign({ id: uid(), date, time: date === today() ? nowTime() : '', kind: 'bank', mealId: '', name: '', reason: '', planId: '', created: new Date().toISOString() }, fields);
+}
+function addEntry(entry) { S.log.push(entry); render(); save('addLog', { entry }); }
+function logMeal(meal, planId) {
+  if (!planId) {
+    const done = S.log.map(l => l.planId);
+    const open = planFor(UI.viewDate).find(p => p.mealId === meal.id && done.indexOf(p.id) < 0);
+    if (open) planId = open.id;
+  }
+  const entry = newEntry({ kind: 'bank', mealId: meal.id, name: meal.name, planId: planId || '' });
+  addEntry(entry);
+  toast('Logged ' + meal.name, () => removeLog(entry.id, true));
+}
+function logOther(name, reason) {
+  const entry = newEntry({ kind: 'off', name, reason });
+  addEntry(entry);
+  toast('Logged ' + name, () => removeLog(entry.id, true));
+}
+function removeLog(id, quiet) {
+  const entry = S.log.find(l => l.id === id);
+  if (!entry) return;
+  S.log = S.log.filter(l => l.id !== id);
+  render();
+  save('removeLog', { id });
+  if (!quiet) toast('Removed ' + entry.name, () => addEntry(entry));
+}
+function setPlan(date, items) {
+  S.plan = S.plan.filter(p => p.date !== date).concat(items);
+  render();
+  save('setPlan', { date, items });
+}
+function planItem(date, mealId) { return { id: uid(), date, mealId, created: new Date(Date.now() + Math.random()).toISOString() }; }
+function sameAsYesterday() {
+  const date = UI.planDate, src = addDays(date, -1);
+  let ids = planFor(src).map(p => p.mealId);
+  if (!ids.length) ids = logsFor(src).filter(l => l.kind === 'bank').map(l => l.mealId);
+  ids = ids.filter(id => mealById(id));
+  if (!ids.length) { toast('Nothing to copy from ' + dayName(src)); return; }
+  const before = planFor(date);
+  setPlan(date, ids.map((id, i) => ({ id: uid(), date, mealId: id, created: new Date(Date.now() + i).toISOString() })));
+  toast('Copied ' + dayName(src) + '’s meals', () => setPlan(date, before));
+}
+function toggleDayOff(date) {
+  const off = !S.days[date];
+  if (off) S.days[date] = true; else delete S.days[date];
+  render();
+  save('setDayOff', { date, off });
+}
+function saveMealFromSheet() {
+  const s = UI.sheet, name = (s.name || '').trim();
+  if (!name) { toast('Give the meal a name first'); return; }
+  let m = mealById(s.id);
+  if (!m) { m = { id: s.id, name, category: s.cat, photoId: '', archived: false, created: new Date().toISOString() }; S.meals.push(m); }
+  else { m.name = name; m.category = s.cat; }
+  save('saveMeal', { meal: { id: m.id, name: m.name, category: m.category, archived: m.archived ? 'TRUE' : '', created: m.created } });
+  if (s.photoData) {
+    m.photoLocal = s.photoPreview;
+    const meal = m;
+    save('uploadPhoto', { id: m.id, data: s.photoData }).then(pid => { if (pid) { meal.photoId = pid; saveCache(); } });
+  } else if (s.removePhoto) {
+    delete m.photoLocal;
+    if (m.photoId) { m.photoId = ''; save('deletePhoto', { id: m.id }); }
+  }
+  UI.mealCat = m.category;
+  closeSheet();
+  render();
+  toast((s.isNew ? 'Added ' : 'Saved ') + name);
+}
+function toggleArchive(id) {
+  const m = mealById(id); if (!m) return;
+  m.archived = !m.archived;
+  save('saveMeal', { meal: { id: m.id, name: m.name, category: m.category, archived: m.archived ? 'TRUE' : '', created: m.created } });
+  closeSheet(); render();
+  toast((m.archived ? 'Archived ' : 'Restored ') + m.name, () => toggleArchive(id));
+}
+
+/* ---------- Photos ---------- */
+function resizeImage(file, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg, undo) {
+  const el = $('#toast');
+  el.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button">Undo</button>' : '');
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), undo ? 5000 : 2500);
+  if (undo) el.querySelector('button').onclick = () => { el.classList.remove('show'); undo(); };
+}
+
+/* ---------- Views ---------- */
+function seg(options, current, act) {
+  return '<div class="seg">' + options.map(o => {
+    const val = Array.isArray(o) ? o[0] : o, label = Array.isArray(o) ? o[1] : o;
+    return `<button type="button" class="${val === current ? 'on' : ''}" data-act="${act}" data-val="${esc(val)}">${esc(label)}</button>`;
+  }).join('') + '</div>';
+}
+function logBox(l, mini) {
+  const cls = 'box ' + (l.kind === 'bank' ? 'green' : 'red') + (mini ? ' mini' : '');
+  if (mini) return `<span class="${cls}">${esc(l.name)}</span>`;
+  const detail = (l.time || 'Added later') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
+  return `<button type="button" class="${cls}" data-act="log-detail" data-id="${l.id}">${esc(l.name)}<small>${detail}</small></button>`;
+}
+
+function viewToday() {
+  const d = UI.viewDate, isToday = d === today();
+  const plan = planFor(d), logs = logsFor(d);
+  const done = logs.map(l => l.planId);
+  const open = plan.filter(p => done.indexOf(p.id) < 0 && mealById(p.mealId));
+  const off = !!S.days[d];
+  return `
+  <header class="head">
+    <div class="titles"><h1>${relName(d)}</h1><p class="sub">${nice(d)}</p></div>
+    <button class="arrow" data-act="day-prev" aria-label="Previous day">${chevron('l')}</button>
+    <button class="arrow" data-act="day-next" aria-label="Next day" ${isToday ? 'disabled' : ''}>${chevron('r')}</button>
+  </header>
+  <label class="toggle-row"><span>Day off</span><input type="checkbox" data-act="dayoff" ${off ? 'checked' : ''}><span class="switch"></span></label>
+  ${off ? '<p class="note">This day isn’t counted in your week.</p>' : ''}
+  <h2>Prepped</h2>
+  ${open.length
+    ? '<div class="boxes">' + open.map(p => `<button type="button" class="box prepped" data-act="eat-plan" data-id="${p.id}">${esc(mealById(p.mealId).name)}<small>Tap when eaten</small></button>`).join('') + '</div>'
+    : `<p class="empty">${plan.length ? 'Everything you prepped is eaten.' : 'Nothing prepped for this day.'}</p>`}
+  <h2>Eaten</h2>
+  ${logs.length ? '<div class="boxes">' + logs.map(l => logBox(l)).join('') + '</div>' : '<p class="empty">Nothing logged yet.</p>'}
+  <div class="actions">
+    <button class="btn" data-act="open-picker" data-mode="log">Log a meal</button>
+    <button class="btn ghost" data-act="open-other">Something else</button>
+  </div>`;
+}
+
+function viewPlan() {
+  const d = UI.planDate, items = planFor(d).filter(p => mealById(p.mealId));
+  const atStart = d <= today();
+  return `
+  <header class="head">
+    <div class="titles"><h1>${relName(d)}</h1><p class="sub">${nice(d)}</p></div>
+    <button class="arrow" data-act="plan-prev" aria-label="Previous day" ${atStart ? 'disabled' : ''}>${chevron('l')}</button>
+    <button class="arrow" data-act="plan-next" aria-label="Next day">${chevron('r')}</button>
+  </header>
+  <p class="note">Add what you’ve prepped. It’ll be waiting on ${d === addDays(today(), 1) ? 'tomorrow’s' : dayName(d) + '’s'} screen.</p>
+  <h2>Prepped</h2>
+  ${items.length
+    ? '<div class="boxes">' + items.map(p => `<div class="box prepped plan-item">${esc(mealById(p.mealId).name)}<button type="button" class="x" data-act="plan-remove" data-id="${p.id}" aria-label="Remove ${esc(mealById(p.mealId).name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('') + '</div>'
+    : '<p class="empty">Nothing added yet.</p>'}
+  <div class="actions">
+    <button class="btn" data-act="open-picker" data-mode="plan">Add a meal</button>
+    <button class="btn ghost" data-act="same-yesterday">Same as yesterday</button>
+  </div>`;
+}
+
+function viewMeals() {
+  const c = useCounts();
+  const live = S.meals.filter(m => !m.archived);
+  const list = live.filter(m => m.category === UI.mealCat).sort(byUse(c));
+  const archived = S.meals.filter(m => m.archived).sort((a, b) => a.name.localeCompare(b.name));
+  const card = m => `<button type="button" class="card${m.archived ? ' archived' : ''}" data-act="edit-meal" data-id="${m.id}">
+      ${thumb(m, photoUrl(m) ? 'pic' : 'ph')}
+      <span class="meta"><b>${esc(m.name)}</b><small>${c[m.id] ? 'Eaten ' + c[m.id] + (c[m.id] === 1 ? ' time' : ' times') : 'Not eaten yet'}</small></span>
+    </button>`;
+  return `
+  <div class="head-row"><h1>My meals</h1><button class="btn small" data-act="add-meal">Add meal</button></div>
+  ${seg(CATS, UI.mealCat, 'meal-cat')}
+  ${list.length ? '<div class="grid">' + list.map(card).join('') + '</div>'
+    : `<p class="note">No ${UI.mealCat.toLowerCase()} meals yet. Add the ones you make, so they’re here when you can’t decide.</p>`}
+  ${archived.length ? `<button class="link" data-act="toggle-archived">${UI.showArchived ? 'Hide archived meals' : 'Show archived meals (' + archived.length + ')'}</button>` : ''}
+  ${UI.showArchived && archived.length ? '<div class="grid">' + archived.map(card).join('') + '</div>' : ''}`;
+}
+
+function viewWeek() {
+  const ws = UI.weekStart, cur = weekStartOf(today()), st = weekStats(ws), t = today();
+  let rows = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i), off = !!S.days[d], logs = logsFor(d);
+    const inner = (off ? '<span class="chip">Day off</span>' : '') + logs.map(l => logBox(l, true)).join('')
+      || (d <= t ? '<span class="empty-inline">Nothing logged</span>' : '');
+    rows += `<button type="button" class="wk-row${off ? ' is-off' : ''}" data-act="goto-day" data-date="${d}">
+      <span class="wk-day"><b>${dayName(d).slice(0, 3)}</b><small>${parseD(d).getDate()}</small></span>
+      <span class="boxes">${inner}</span></button>`;
+  }
+  const summary = st.total
+    ? `${st.green} green, ${st.red} red. ${st.pct}% on plan across ${st.daysOn} ${st.daysOn === 1 ? 'day' : 'days'}.`
+    : 'Nothing logged this week yet.';
+  return `
+  <header class="head">
+    <div class="titles"><h1>${ws === cur ? 'This week' : 'Week of ' + short(ws)}</h1><p class="sub">${short(ws)} to ${short(addDays(ws, 6))}</p></div>
+    <button class="arrow" data-act="week-prev" aria-label="Previous week">${chevron('l')}</button>
+    <button class="arrow" data-act="week-next" aria-label="Next week" ${ws >= cur ? 'disabled' : ''}>${chevron('r')}</button>
+  </header>
+  <p class="summary">${summary}</p>
+  <div class="wk">${rows}</div>
+  <h2>Notes for this week</h2>
+  <textarea id="week-notes" data-ws="${ws}" placeholder="What helped, what got in the way, anything worth remembering.">${esc(S.weeks[ws] || '')}</textarea>
+  <p class="status" id="notes-status"></p>`;
+}
+
+function chartWeeks() {
+  const cur = weekStartOf(today());
+  let start = addDays(cur, -7 * 11);
+  if (S.log.length) {
+    const first = weekStartOf(S.log.reduce((a, l) => l.date < a ? l.date : a, S.log[0].date));
+    if (first > start) start = first;
+  } else start = cur;
+  const out = [];
+  for (let w = start; w <= cur; w = addDays(w, 7)) out.push(Object.assign({ ws: w }, weekStats(w)));
+  return out;
+}
+function chartSvg(weeks, pctMode, line) {
+  const max = pctMode ? 100 : 7;
+  const vals = weeks.map(w => w.total ? (pctMode ? w.pct : w.daysOn) : null);
+  const real = vals.filter(v => v != null);
+  if (!real.length) return '';
+  const best = Math.max.apply(null, real), bestIdx = vals.indexOf(best);
+  const W = 340, H = 230, L = 38, R = 10, T = 26, B = 30, iw = W - L - R, ih = H - T - B, n = weeks.length;
+  const slot = iw / n, cx = i => L + slot * i + slot / 2, y = v => T + ih - (v / max) * ih;
+  const ticks = pctMode ? [0, 25, 50, 75, 100] : [0, 1, 2, 3, 4, 5, 6, 7];
+  const unit = pctMode ? '%' : '';
+  let g = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="${C.line}" stroke-width="1"/>
+    <text x="${L - 7}" y="${y(t) + 4}" text-anchor="end" fill="#fff" font-size="10.5">${t}${unit}</text>`).join('');
+  const every = n > 8 ? 3 : n > 5 ? 2 : 1;
+  weeks.forEach((w, i) => {
+    if ((n - 1 - i) % every === 0) g += `<text x="${cx(i)}" y="${H - 9}" text-anchor="middle" fill="#fff" font-size="10.5">${short(w.ws)}</text>`;
+  });
+  let body = '';
+  if (line) {
+    let d = '', pen = false;
+    vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + cx(i).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; pen = true; });
+    body += `<path d="${d}" fill="none" stroke="${C.accent}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    vals.forEach((v, i) => {
+      if (v == null) return;
+      body += i === bestIdx
+        ? `<circle cx="${cx(i)}" cy="${y(v)}" r="7.5" fill="${C.green}" stroke="${C.bg}" stroke-width="3"/>`
+        : `<circle cx="${cx(i)}" cy="${y(v)}" r="4.5" fill="${C.accent}"/>`;
+    });
+  } else {
+    const bw = Math.min(28, slot * 0.62);
+    vals.forEach((v, i) => {
+      if (v == null) return;
+      body += `<rect x="${cx(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${Math.max(0, T + ih - y(v))}" rx="5" fill="${i === bestIdx ? C.green : C.accent}"/>`;
+    });
+  }
+  body += `<text x="${cx(bestIdx)}" y="${Math.max(13, y(best) - 13)}" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">${best}${unit}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly ${pctMode ? 'percentage on plan' : 'days on plan'}">${g}${body}</svg>`;
+}
+function viewProgress() {
+  const pctMode = UI.chartMode === 'pct', line = UI.chartType === 'line';
+  const weeks = chartWeeks();
+  const svg = chartSvg(weeks, pctMode, line);
+  const withData = weeks.filter(w => w.total);
+  let caption = '';
+  if (withData.length) {
+    const val = w => pctMode ? w.pct : w.daysOn;
+    const fmt = w => pctMode ? w.pct + '% on plan' : w.daysOn + (w.daysOn === 1 ? ' day' : ' days') + ' on plan';
+    const best = withData.reduce((a, w) => val(w) > val(a) ? w : a, withData[0]);
+    const now = weeks[weeks.length - 1];
+    caption = `<p>Best week: week of ${short(best.ws)}, ${fmt(best)}.</p>` +
+      (now.total ? `<p>This week so far: ${fmt(now)}.</p>` : '');
+  }
+  return `
+  <div class="head-row"><h1>Progress</h1></div>
+  ${seg([['line', 'Line'], ['bar', 'Bar']], UI.chartType, 'chart-type')}
+  ${seg([['pct', 'Percentage'], ['days', 'Days']], UI.chartMode, 'chart-mode')}
+  ${svg ? '<div class="chart">' + svg + '</div><div class="caption">' + caption + '</div>'
+        : '<p class="note" style="margin-top:22px">Your chart fills in as you log meals. Each week becomes one point.</p>'}
+  <p class="note" style="margin-top:18px">${pctMode
+    ? 'Percentage is green meals out of everything you logged, leaving out days off. Skipped meals don’t count against you.'
+    : 'Days is how many days you logged food without taking a day off. A full seven-day week scores highest.'}</p>`;
+}
+
+/* ---------- Sheets ---------- */
+function openSheet(s) { UI.sheet = s; UI.sheetFresh = true; renderSheet(); UI.sheetFresh = false; }
+function closeSheet() { UI.sheet = null; renderSheet(); }
+function showSetup() { openSheet({ type: 'setup' }); }
+
+function sheetHtml(s) {
+  if (s.type === 'picker') {
+    const c = useCounts();
+    const list = S.meals.filter(m => !m.archived && m.category === s.cat).sort(byUse(c));
+    const inPlan = {};
+    if (s.mode === 'plan') planFor(UI.planDate).forEach(p => { inPlan[p.mealId] = (inPlan[p.mealId] || 0) + 1; });
+    const title = s.mode === 'log' ? 'What are you eating?' : 'Add to ' + (UI.planDate === addDays(today(), 1) ? 'tomorrow' : nice(UI.planDate));
+    return `<h2 class="sheet-title">${title}</h2>
+      ${seg(CATS, s.cat, 'pick-cat')}
+      <div class="pick-list">${list.length ? list.map(m => `<button type="button" class="pick" data-act="pick-meal" data-id="${m.id}">
+        ${thumb(m, 'thumb')}<span class="pick-name">${esc(m.name)}</span>
+        ${inPlan[m.id] ? `<span class="pill">Added${inPlan[m.id] > 1 ? ' ×' + inPlan[m.id] : ''}</span>` : ''}</button>`).join('')
+        : `<p class="empty" style="padding:8px 2px">No ${s.cat.toLowerCase()} meals yet. Add them in My meals.</p>`}</div>
+      ${s.mode === 'plan' ? '<button class="btn wide" data-act="close-sheet">Done</button>' : ''}`;
+  }
+  if (s.type === 'other') {
+    return `<h2 class="sheet-title">Something else</h2>
+      <label class="field"><span>What was it?</span><input type="text" data-field="name" value="${esc(s.name)}" placeholder="e.g. Chocolate bar" autocomplete="off" autocapitalize="sentences"></label>
+      <div class="field"><span>Why?</span><div class="chips">${REASONS.map(r => `<button type="button" class="chip-btn${s.reason === r ? ' on' : ''}" data-act="reason" data-val="${r}">${r}</button>`).join('')}</div></div>
+      <button class="btn wide" data-act="log-other">Log it</button>`;
+  }
+  if (s.type === 'detail') {
+    const l = S.log.find(x => x.id === s.id);
+    if (!l) return '';
+    const m = l.mealId ? mealById(l.mealId) : null, pu = photoUrl(m);
+    return `<h2 class="sheet-title">${esc(l.name)}</h2>
+      ${pu ? `<img class="photo" src="${esc(pu)}" alt="">` : ''}
+      <div class="detail-lines">
+        <p>${l.kind === 'bank' ? 'From your meals' : 'Something else'}${l.planId ? ', prepped the day before' : ''}</p>
+        <p>${nice(l.date)}${l.time ? ' at ' + l.time : ', added later'}</p>
+        ${l.reason ? `<p>Reason: ${esc(l.reason)}</p>` : ''}
+      </div>
+      <button class="btn danger wide" data-act="remove-log" data-id="${l.id}">Remove from log</button>`;
+  }
+  if (s.type === 'meal') {
+    const m = mealById(s.id);
+    const preview = s.photoPreview || (!s.removePhoto ? photoUrl(m) : '');
+    return `<h2 class="sheet-title">${s.isNew ? 'Add a meal' : 'Edit meal'}</h2>
+      <label class="field"><span>Name</span><input type="text" data-field="name" value="${esc(s.name)}" placeholder="e.g. Chicken, rice and greens" autocomplete="off" autocapitalize="sentences"></label>
+      <div class="field"><span>Meal time</span>${seg(CATS, s.cat, 'msheet-cat')}</div>
+      <div class="field"><span>Photo</span>
+        ${preview ? `<img class="photo" src="${esc(preview)}" alt="">` : ''}
+        <div class="row">${preview
+          ? '<button type="button" class="btn ghost" data-act="take-photo">Retake photo</button><button type="button" class="btn danger" data-act="remove-photo">Delete photo</button>'
+          : '<button type="button" class="btn ghost" data-act="take-photo">Take photo</button>'}</div>
+      </div>
+      <button class="btn wide" data-act="save-meal">${s.isNew ? 'Add meal' : 'Save changes'}</button>
+      ${s.isNew ? '' : `<button class="btn ghost wide" data-act="archive-meal" data-id="${s.id}">${m && m.archived ? 'Restore meal' : 'Archive meal'}</button>`}`;
+  }
+  if (s.type === 'setup') {
+    return `<h2 class="sheet-title">Almost ready</h2><p class="note">Paste your Apps Script web app URL into index.html on GitHub, then reload this page.</p>`;
+  }
+  return '';
+}
+function renderSheet() {
+  const box = $('#sheet');
+  const html = UI.sheet ? sheetHtml(UI.sheet) : '';
+  document.body.classList.toggle('sheet-open', !!html);
+  if (!html) { UI.sheet = null; box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="overlay" id="overlay"><div class="sheet${UI.sheetFresh ? ' enter' : ''}" role="dialog" aria-modal="true">${html}</div></div>`;
+}
+
+/* ---------- Render ---------- */
+function render() {
+  const views = { today: viewToday, plan: viewPlan, meals: viewMeals, week: viewWeek, progress: viewProgress };
+  $('#app').innerHTML = views[UI.tab]();
+  document.querySelectorAll('nav button').forEach(b => {
+    const on = b.dataset.tab === UI.tab;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  renderSheet();
+}
+
+/* ---------- Events ---------- */
+let noteTimer;
+document.addEventListener('click', e => {
+  if (e.target.id === 'overlay' && UI.sheet && UI.sheet.type !== 'setup') { closeSheet(); return; }
+  const t = e.target.closest('[data-act],[data-tab]');
+  if (!t) return;
+  if (t.dataset.tab) {
+    UI.tab = t.dataset.tab;
+    if (UI.tab === 'today') UI.viewDate = today();
+    if (UI.tab === 'plan') UI.planDate = addDays(today(), 1);
+    render(); window.scrollTo(0, 0);
+    return;
+  }
+  const a = t.dataset.act, id = t.dataset.id, val = t.dataset.val, s = UI.sheet;
+  switch (a) {
+    case 'day-prev': UI.viewDate = addDays(UI.viewDate, -1); render(); break;
+    case 'day-next': if (UI.viewDate < today()) { UI.viewDate = addDays(UI.viewDate, 1); render(); } break;
+    case 'plan-prev': if (UI.planDate > today()) { UI.planDate = addDays(UI.planDate, -1); render(); } break;
+    case 'plan-next': UI.planDate = addDays(UI.planDate, 1); render(); break;
+    case 'week-prev': UI.weekStart = addDays(UI.weekStart, -7); render(); break;
+    case 'week-next': if (UI.weekStart < weekStartOf(today())) { UI.weekStart = addDays(UI.weekStart, 7); render(); } break;
+    case 'goto-day': { const d = t.dataset.date; if (d <= today()) { UI.viewDate = d; UI.tab = 'today'; render(); window.scrollTo(0, 0); } break; }
+
+    case 'eat-plan': { const p = S.plan.find(x => x.id === id), m = p && mealById(p.mealId); if (m) logMeal(m, p.id); break; }
+    case 'open-picker': {
+      const mode = t.dataset.mode;
+      openSheet({ type: 'picker', mode, cat: mode === 'log' ? guessCat() : (UI.lastPlanCat || 'Lunch') });
+      break;
+    }
+    case 'pick-cat': s.cat = val; if (s.mode === 'plan') UI.lastPlanCat = val; renderSheet(); break;
+    case 'pick-meal': {
+      const m = mealById(id); if (!m) break;
+      if (s.mode === 'log') { closeSheet(); logMeal(m); }
+      else { setPlan(UI.planDate, planFor(UI.planDate).concat(planItem(UI.planDate, m.id))); }
+      break;
+    }
+    case 'open-other': openSheet({ type: 'other', name: '', reason: '' }); setTimeout(() => { const i = document.querySelector('.sheet input'); if (i) i.focus(); }, 60); break;
+    case 'reason': s.reason = s.reason === val ? '' : val; renderSheet(); break;
+    case 'log-other': {
+      const name = (s.name || '').trim();
+      if (!name) { toast('Type what it was first'); break; }
+      closeSheet(); logOther(name, s.reason);
+      break;
+    }
+    case 'log-detail': openSheet({ type: 'detail', id }); break;
+    case 'remove-log': closeSheet(); removeLog(id); break;
+
+    case 'plan-remove': setPlan(UI.planDate, planFor(UI.planDate).filter(p => p.id !== id)); break;
+    case 'same-yesterday': sameAsYesterday(); break;
+
+    case 'meal-cat': UI.mealCat = val; render(); break;
+    case 'toggle-archived': UI.showArchived = !UI.showArchived; render(); break;
+    case 'add-meal': openSheet({ type: 'meal', isNew: true, id: uid(), name: '', cat: UI.mealCat }); break;
+    case 'edit-meal': { const m = mealById(id); if (m) openSheet({ type: 'meal', isNew: false, id: m.id, name: m.name, cat: m.category }); break; }
+    case 'msheet-cat': s.cat = val; renderSheet(); break;
+    case 'take-photo': $('#cam').click(); break;
+    case 'remove-photo': s.removePhoto = true; s.photoData = null; s.photoPreview = null; renderSheet(); break;
+    case 'save-meal': saveMealFromSheet(); break;
+    case 'archive-meal': toggleArchive(id); break;
+
+    case 'chart-type': UI.chartType = val; render(); break;
+    case 'chart-mode': UI.chartMode = val; render(); break;
+    case 'close-sheet': closeSheet(); break;
+  }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.act === 'dayoff') toggleDayOff(UI.viewDate);
+  if (t.id === 'cam' && t.files && t.files[0]) {
+    const file = t.files[0]; t.value = '';
+    try {
+      const b64 = await resizeImage(file, 1200);
+      if (UI.sheet && UI.sheet.type === 'meal') {
+        Object.assign(UI.sheet, { photoData: b64, photoPreview: 'data:image/jpeg;base64,' + b64, removePhoto: false });
+        renderSheet();
+      }
+    } catch (err) { toast('Couldn’t read that photo. Try taking it again.'); }
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.field && UI.sheet) UI.sheet[t.dataset.field] = t.value;
+  if (t.id === 'week-notes') {
+    const ws = t.dataset.ws, text = t.value;
+    S.weeks[ws] = text;
+    $('#notes-status').textContent = 'Saving…';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      save('saveWeekNote', { weekStart: ws, notes: text }).then(r => { const el = $('#notes-status'); if (el) el.textContent = r ? 'Saved' : ''; });
+    }, 900);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !UI.sheet) return;
+  if (UI.sheet.type === 'other' && e.target.tagName === 'INPUT') { e.preventDefault(); document.querySelector('[data-act="log-other"]').click(); }
+  else if (UI.sheet.type === 'meal' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); }
+});
+// Coming back to the app on a new day jumps Today forward.
+let lastDay = today();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (today() !== lastDay) {
+    lastDay = today(); UI.viewDate = today(); UI.planDate = addDays(today(), 1); UI.weekStart = weekStartOf(today()); render();
+  }
+  refresh();
+});
+
+/* ---------- Start ---------- */
+loadCache();
+render();
+if (!API_URL || API_URL.indexOf('PASTE') === 0) showSetup();
+else refresh();
+</script>
+</body>
+</html>
