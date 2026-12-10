@@ -138,11 +138,36 @@ textarea:focus{border-color:var(--accent);outline:none}
 .detail-lines{margin-top:12px}
 .detail-lines p{margin-top:6px}
 
+/* Drinks */
+.bottles{margin-top:6px;display:flex;flex-direction:column;gap:10px}
+.bottle{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:16px;padding:12px 14px 12px 16px}
+.bottle .bname{flex:1;min-width:0}
+.bottle .bname b{display:block;font-weight:650;font-size:16px;line-height:1.25}
+.bottle .bname small{font-size:14px}
+.pct{flex:none;display:flex;align-items:center;gap:6px}
+.pct input{width:76px;text-align:right;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:20px;font-weight:700}
+.pct input:focus{border-color:var(--accent);outline:none}
+.pct input::placeholder{color:#fff;opacity:.35}
+.pct span{font-weight:700;font-size:18px}
+.water-total{font-family:var(--display);font-size:24px;font-weight:600;margin-top:16px;line-height:1.2}
+.drink-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.drink-btn{border:1.5px solid var(--surface);border-radius:14px;background:var(--surface);padding:13px 14px;text-align:left;font-weight:650;font-size:16px;line-height:1.25;transition:transform .12s;min-height:58px}
+.drink-btn.decaf{background:none;border-color:var(--line)}
+.drink-btn:active{transform:scale(.97)}
+.chip-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dchip{border:0;border-radius:12px;background:var(--surface-2);padding:8px 12px;font-weight:600;font-size:15px;text-align:left}
+.dchip small{font-weight:400;font-size:13px;margin-left:6px}
+.wake-btn{width:100%;border:0;border-radius:16px;background:var(--accent);color:var(--accent-ink);padding:18px;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .12s}
+.wake-btn svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.wake-btn:active{transform:scale(.98)}
+.field input[type=time]{width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;font-size:20px;color:#fff}
+.export{margin-top:36px;padding-top:20px;border-top:1px solid var(--line)}
+
 /* Nav, toast, saving */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;
   padding-bottom:env(safe-area-inset-bottom,0px);z-index:40}
 nav .in{display:flex;width:100%;max-width:640px}
-nav button{flex:1;background:none;border:0;padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600}
+nav button{flex:1;min-width:0;background:none;border:0;padding:9px 1px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600}
 nav svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;
@@ -166,10 +191,11 @@ body.saving #saving{opacity:1;animation:pulse 1s ease-in-out infinite}
 <main id="app"></main>
 <div id="sheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="cam" accept="image/*" hidden>
 
 <nav aria-label="Sections"><div class="in">
   <button data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Today</button>
+  <button data-tab="drinks"><svg viewBox="0 0 24 24"><path d="M6 4h12l-1.6 15.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8z"/><path d="M7 10.5h10"/></svg>Drinks</button>
   <button data-tab="plan"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Plan</button>
   <button data-tab="meals"><svg viewBox="0 0 24 24"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M9 7.5c0-1.6 1.5-1.6 1.5-3.5M14 7.5c0-1.6 1.5-1.6 1.5-3.5"/></svg>My meals</button>
   <button data-tab="week"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Week</button>
@@ -182,6 +208,13 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbx1ggG4Gn8F0Jkq1K-482VM
 
 const CATS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const REASONS = ['Hungry', 'No prep done', 'Unmotivated', 'Other'];
+const BOTTLES = [['morning', 'Morning bottle', 500], ['work', 'Work bottle', 1000], ['gym', 'Gym bottle', 1000]];
+const DRINKS = [
+  ['coffee', 'Coffee', false], ['decaf-coffee', 'Decaf coffee', true],
+  ['tea', 'Tea', false], ['decaf-tea', 'Decaf tea', true],
+  ['greggs-small', 'Greggs small coffee', false], ['greggs-small-decaf', 'Greggs small decaf', true],
+  ['greggs-large', 'Greggs large coffee', false], ['greggs-large-decaf', 'Greggs large decaf', true]
+];
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const C = { green:'#40C977', accent:'#7FB2F0', line:'#45464E', bg:'#2A2B31' };
@@ -211,9 +244,9 @@ function guessCat() { const h = new Date().getHours(); return h < 11 ? 'Breakfas
 const chevron = dir => `<svg viewBox="0 0 24 24"><path d="${dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
 
 /* ---------- State ---------- */
-const S = { meals: [], log: [], plan: [], days: {}, weeks: {} };
+const S = { meals: [], log: [], plan: [], days: {}, weeks: {}, bottles: {}, drinks: [], wakes: [] };
 const UI = {
-  tab: 'today', viewDate: today(), planDate: addDays(today(), 1), weekStart: weekStartOf(today()),
+  tab: 'today', viewDate: today(), drinkDate: today(), planDate: addDays(today(), 1), weekStart: weekStartOf(today()),
   mealCat: guessCat(), showArchived: false, chartType: 'line', chartMode: 'pct', sheet: null, sheetFresh: false
 };
 
@@ -223,6 +256,9 @@ function applyData(d) {
   S.plan = d.plan || [];
   S.days = {}; (d.days || []).forEach(r => { if (r.off === 'TRUE' || r.off === true) S.days[r.date] = true; });
   S.weeks = {}; (d.weeks || []).forEach(r => { S.weeks[r.weekStart] = r.notes; });
+  S.bottles = {}; (d.bottles || []).forEach(r => { S.bottles[r.date] = { morning: r.morning || '', work: r.work || '', gym: r.gym || '' }; });
+  S.drinks = d.drinks || [];
+  S.wakes = d.wakes || [];
 }
 function saveCache() {
   try {
@@ -230,7 +266,9 @@ function saveCache() {
       meals: S.meals.map(m => ({ id: m.id, name: m.name, category: m.category, photoId: m.photoId, archived: m.archived, created: m.created })),
       log: S.log, plan: S.plan,
       days: Object.keys(S.days).map(date => ({ date, off: true })),
-      weeks: Object.keys(S.weeks).map(weekStart => ({ weekStart, notes: S.weeks[weekStart] }))
+      weeks: Object.keys(S.weeks).map(weekStart => ({ weekStart, notes: S.weeks[weekStart] })),
+      bottles: Object.keys(S.bottles).map(date => Object.assign({ date }, S.bottles[date])),
+      drinks: S.drinks, wakes: S.wakes
     }));
   } catch (e) {}
 }
@@ -594,6 +632,150 @@ function viewProgress() {
     : 'Days is how many days you logged food without taking a day off. A full seven-day week scores highest.'}</p>`;
 }
 
+/* ---------- Drinks and nights ---------- */
+const drinkInfo = type => DRINKS.find(d => d[0] === type) || [type, type, false];
+const nightKey = t => ((t || '') < '12:00' ? '1' : '0') + (t || '');   // after-midnight times sort after evening ones
+const drinksFor = date => S.drinks.filter(x => x.date === date).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+const wakesFor = night => S.wakes.filter(w => w.night === night).sort((a, b) => nightKey(a.time).localeCompare(nightKey(b.time)));
+function bottleMl(date) {
+  const b = S.bottles[date] || {};
+  let ml = 0, any = false;
+  BOTTLES.forEach(([k, , size]) => { if (b[k] !== '' && b[k] != null) { any = true; ml += Math.round((Number(b[k]) || 0) / 100 * size); } });
+  return any ? ml : null;
+}
+function setBottle(date, field, raw) {
+  const clean = String(raw).replace(/[^0-9]/g, '');
+  const value = clean === '' ? '' : String(Math.min(999, parseInt(clean, 10)));
+  const cur = S.bottles[date] || { morning: '', work: '', gym: '' };
+  if (cur[field] === value) { render(); return; }
+  cur[field] = value; S.bottles[date] = cur;
+  render();
+  save('setBottle', { date, field, value });
+}
+function addDrink(type) {
+  const date = UI.drinkDate, isToday = date === today();
+  const drink = { id: uid(), date, time: isToday ? nowTime() : '12:00', type, name: drinkInfo(type)[1], created: new Date().toISOString() };
+  S.drinks.push(drink); render();
+  save('addDrink', { drink });
+  toast('Logged ' + drink.name + (isToday ? '' : '. Tap it to set the time.'), () => removeDrink(drink.id, true));
+}
+function removeDrink(id, quiet) {
+  const drink = S.drinks.find(x => x.id === id); if (!drink) return;
+  S.drinks = S.drinks.filter(x => x.id !== id); render();
+  save('removeDrink', { id });
+  if (!quiet) toast('Removed ' + drink.name, () => { S.drinks.push(drink); render(); save('addDrink', { drink }); });
+}
+function wakeNow() {
+  const d = new Date(), date = ymd(d), time = nowTime();
+  const night = time < '12:00' ? addDays(date, -1) : date;
+  const wake = { id: uid(), night, date, time, created: d.toISOString() };
+  S.wakes.push(wake); render();
+  save('addWake', { wake });
+  toast('Logged waking at ' + time, () => removeWake(wake.id, true));
+}
+function saveWakeFromSheet() {
+  const s = UI.sheet, time = s.time;
+  if (!time) { toast('Pick a time first'); return; }
+  const night = s.night, date = time < '12:00' ? addDays(night, 1) : night;
+  if (s.isNew) {
+    const wake = { id: uid(), night, date, time, created: new Date().toISOString() };
+    S.wakes.push(wake); save('addWake', { wake });
+  } else {
+    const w = S.wakes.find(x => x.id === s.id); if (!w) { closeSheet(); return; }
+    Object.assign(w, { date, time }); save('updateWake', { wake: w });
+  }
+  closeSheet(); render();
+  toast(s.isNew ? 'Added waking at ' + time : 'Changed to ' + time);
+}
+function removeWake(id, quiet) {
+  const wake = S.wakes.find(x => x.id === id); if (!wake) return;
+  S.wakes = S.wakes.filter(x => x.id !== id); render();
+  save('removeWake', { id });
+  if (!quiet) toast('Removed waking at ' + wake.time, () => { S.wakes.push(wake); render(); save('addWake', { wake }); });
+}
+function saveDrinkFromSheet() {
+  const s = UI.sheet, d = S.drinks.find(x => x.id === s.id);
+  if (!d || !s.time) { closeSheet(); return; }
+  d.time = s.time; save('updateDrink', { drink: d });
+  closeSheet(); render(); toast('Changed to ' + s.time);
+}
+
+function viewDrinks() {
+  const d = UI.drinkDate, isToday = d === today(), b = S.bottles[d] || {};
+  const ml = bottleMl(d), drinks = drinksFor(d), lastNight = addDays(d, -1), wakes = wakesFor(lastNight);
+  const bottleRows = BOTTLES.map(([k, label, size]) => {
+    const v = b[k] || '';
+    const sub = (size === 500 ? '500 ml' : '1 litre') + (v !== '' ? ', ' + Math.round(Number(v) / 100 * size) + ' ml drunk' : '');
+    return `<label class="bottle"><span class="bname"><b>${label}</b><small>${sub}</small></span>
+      <span class="pct"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-bottle="${k}" value="${esc(v)}" placeholder="0" aria-label="${label} percentage drunk"><span>%</span></span></label>`;
+  }).join('');
+  return `
+  <header class="head">
+    <div class="titles"><h1>${relName(d)}</h1><p class="sub">${nice(d)}</p></div>
+    <button class="arrow" data-act="drink-prev" aria-label="Previous day">${chevron('l')}</button>
+    <button class="arrow" data-act="drink-next" aria-label="Next day" ${isToday ? 'disabled' : ''}>${chevron('r')}</button>
+  </header>
+  <h2>Bottles</h2>
+  <p class="note" style="margin:-4px 0 12px">Type how much of each bottle you drank, as a percentage.</p>
+  <div class="bottles">${bottleRows}</div>
+  <p class="water-total">${ml == null ? 'No water logged yet.' : 'Water: ' + ml.toLocaleString('en-GB') + ' ml'}</p>
+
+  <h2>Hot drinks</h2>
+  <div class="drink-grid">${DRINKS.map(([type, name, decaf]) => `<button type="button" class="drink-btn${decaf ? ' decaf' : ''}" data-act="add-drink" data-val="${type}">${esc(name)}</button>`).join('')}</div>
+  ${drinks.length
+    ? '<div class="chip-list">' + drinks.map(x => `<button type="button" class="dchip" data-act="drink-detail" data-id="${x.id}">${esc(x.name)}<small>${esc(x.time || '')}</small></button>`).join('') + '</div>'
+    : '<p class="empty" style="margin-top:12px">No drinks logged.</p>'}
+
+  <h2>Last night</h2>
+  ${isToday ? `<button type="button" class="wake-btn" data-act="wake-now"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>I woke up</button>` : ''}
+  ${wakes.length
+    ? '<div class="chip-list">' + wakes.map(w => `<button type="button" class="dchip" data-act="wake-detail" data-id="${w.id}">Woke at ${esc(w.time)}</button>`).join('') + '</div>'
+    : `<p class="empty" style="margin-top:12px">No wake-ups logged for the night of ${nice(lastNight)}.</p>`}
+  <button class="link" data-act="wake-missed">Add one I missed</button>
+  ${isToday && wakesFor(d).length ? '<h2>Tonight</h2><div class="chip-list" style="margin-top:0">' + wakesFor(d).map(w => `<button type="button" class="dchip" data-act="wake-detail" data-id="${w.id}">Woke at ${esc(w.time)}</button>`).join('') + '</div>' : ''}
+
+  <div class="export">
+    <button class="btn ghost wide" data-act="export-drinks">Export drinks and nights</button>
+    <p class="note">One row per day: bottles, water, hot drinks, and wake-ups the night after.</p>
+  </div>`;
+}
+
+/* ---------- Export ---------- */
+function buildExportRows() {
+  const dates = new Set();
+  Object.keys(S.bottles).forEach(d => dates.add(d));
+  S.drinks.forEach(x => dates.add(x.date));
+  S.wakes.forEach(w => dates.add(w.night));
+  const head = ['Date', 'Day', 'Morning bottle %', 'Work bottle %', 'Gym bottle %', 'Water ml']
+    .concat(DRINKS.map(d => d[1]))
+    .concat(['Caffeinated drinks', 'Decaf drinks', 'Last drink time', 'Last caffeinated time', 'Wake-ups that night', 'Wake-up times']);
+  const rows = [head];
+  Array.from(dates).sort().forEach(date => {
+    const b = S.bottles[date] || {}, ds = drinksFor(date), ws = wakesFor(date);
+    const caf = ds.filter(x => !drinkInfo(x.type)[2]);
+    const ml = bottleMl(date);
+    rows.push([date, dayName(date), b.morning || '', b.work || '', b.gym || '', ml == null ? '' : ml]
+      .concat(DRINKS.map(([type]) => ds.filter(x => x.type === type).length))
+      .concat([caf.length, ds.length - caf.length, ds.length ? ds[ds.length - 1].time : '', caf.length ? caf[caf.length - 1].time : '',
+               ws.length, ws.map(w => w.time).join(' ')]));
+  });
+  return rows;
+}
+const toCsv = rows => rows.map(r => r.map(v => { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+async function exportDrinks() {
+  const rows = buildExportRows();
+  if (rows.length < 2) { toast('Nothing to export yet'); return; }
+  const csv = toCsv(rows), name = 'drinks-and-nights-' + today() + '.csv';
+  try {
+    const file = new File([csv], name, { type: 'text/csv' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Drinks and nights' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
 /* ---------- Sheets ---------- */
 function openSheet(s) { UI.sheet = s; UI.sheetFresh = true; renderSheet(); UI.sheetFresh = false; }
 function closeSheet() { UI.sheet = null; renderSheet(); }
@@ -642,11 +824,24 @@ function sheetHtml(s) {
       <div class="field"><span>Photo</span>
         ${preview ? `<img class="photo" src="${esc(preview)}" alt="">` : ''}
         <div class="row">${preview
-          ? '<button type="button" class="btn ghost" data-act="take-photo">Retake photo</button><button type="button" class="btn danger" data-act="remove-photo">Delete photo</button>'
-          : '<button type="button" class="btn ghost" data-act="take-photo">Take photo</button>'}</div>
+          ? '<button type="button" class="btn ghost" data-act="take-photo">Change photo</button><button type="button" class="btn danger" data-act="remove-photo">Delete photo</button>'
+          : '<button type="button" class="btn ghost" data-act="take-photo">Add photo</button>'}</div>
       </div>
       <button class="btn wide" data-act="save-meal">${s.isNew ? 'Add meal' : 'Save changes'}</button>
       ${s.isNew ? '' : `<button class="btn ghost wide" data-act="archive-meal" data-id="${s.id}">${m && m.archived ? 'Restore meal' : 'Archive meal'}</button>`}`;
+  }
+  if (s.type === 'drink-edit') {
+    const d = S.drinks.find(x => x.id === s.id); if (!d) return '';
+    return `<h2 class="sheet-title">${esc(d.name)}</h2><p class="note">${nice(d.date)}</p>
+      <label class="field"><span>Time</span><input type="time" data-field="time" value="${esc(s.time)}"></label>
+      <button class="btn wide" data-act="save-drink">Save time</button>
+      <button class="btn danger wide" data-act="remove-drink" data-id="${d.id}">Remove drink</button>`;
+  }
+  if (s.type === 'wake-edit') {
+    return `<h2 class="sheet-title">${s.isNew ? 'Add a wake-up' : 'Wake-up'}</h2><p class="note">Night of ${nice(s.night)}</p>
+      <label class="field"><span>Time you woke</span><input type="time" data-field="time" value="${esc(s.time)}"></label>
+      <button class="btn wide" data-act="save-wake">${s.isNew ? 'Add wake-up' : 'Save time'}</button>
+      ${s.isNew ? '' : `<button class="btn danger wide" data-act="remove-wake" data-id="${s.id}">Remove wake-up</button>`}`;
   }
   if (s.type === 'setup') {
     return `<h2 class="sheet-title">Almost ready</h2><p class="note">Paste your Apps Script web app URL into index.html on GitHub, then reload this page.</p>`;
@@ -663,7 +858,7 @@ function renderSheet() {
 
 /* ---------- Render ---------- */
 function render() {
-  const views = { today: viewToday, plan: viewPlan, meals: viewMeals, week: viewWeek, progress: viewProgress };
+  const views = { today: viewToday, drinks: viewDrinks, plan: viewPlan, meals: viewMeals, week: viewWeek, progress: viewProgress };
   $('#app').innerHTML = views[UI.tab]();
   document.querySelectorAll('nav button').forEach(b => {
     const on = b.dataset.tab === UI.tab;
@@ -683,6 +878,7 @@ document.addEventListener('click', e => {
     UI.tab = t.dataset.tab;
     if (UI.tab === 'today') UI.viewDate = today();
     if (UI.tab === 'plan') UI.planDate = addDays(today(), 1);
+    if (UI.tab === 'drinks') UI.drinkDate = today();
     render(); window.scrollTo(0, 0);
     return;
   }
@@ -736,11 +932,25 @@ document.addEventListener('click', e => {
     case 'chart-type': UI.chartType = val; render(); break;
     case 'chart-mode': UI.chartMode = val; render(); break;
     case 'close-sheet': closeSheet(); break;
+
+    case 'drink-prev': UI.drinkDate = addDays(UI.drinkDate, -1); render(); break;
+    case 'drink-next': if (UI.drinkDate < today()) { UI.drinkDate = addDays(UI.drinkDate, 1); render(); } break;
+    case 'add-drink': addDrink(val); break;
+    case 'drink-detail': { const d = S.drinks.find(x => x.id === id); if (d) openSheet({ type: 'drink-edit', id, time: d.time || '12:00' }); break; }
+    case 'save-drink': saveDrinkFromSheet(); break;
+    case 'remove-drink': closeSheet(); removeDrink(id); break;
+    case 'wake-now': wakeNow(); break;
+    case 'wake-missed': openSheet({ type: 'wake-edit', isNew: true, night: addDays(UI.drinkDate, -1), time: '03:00' }); break;
+    case 'wake-detail': { const w = S.wakes.find(x => x.id === id); if (w) openSheet({ type: 'wake-edit', isNew: false, id, night: w.night, time: w.time }); break; }
+    case 'save-wake': saveWakeFromSheet(); break;
+    case 'remove-wake': closeSheet(); removeWake(id); break;
+    case 'export-drinks': exportDrinks(); break;
   }
 });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.act === 'dayoff') toggleDayOff(UI.viewDate);
+  if (t.dataset.bottle) setBottle(UI.drinkDate, t.dataset.bottle, t.value);
   if (t.id === 'cam' && t.files && t.files[0]) {
     const file = t.files[0]; t.value = '';
     try {
@@ -749,7 +959,7 @@ document.addEventListener('change', async e => {
         Object.assign(UI.sheet, { photoData: b64, photoPreview: 'data:image/jpeg;base64,' + b64, removePhoto: false });
         renderSheet();
       }
-    } catch (err) { toast('Couldn’t read that photo. Try taking it again.'); }
+    } catch (err) { toast('Couldn’t read that photo. Try a different one.'); }
   }
 });
 document.addEventListener('input', e => {
@@ -770,12 +980,15 @@ document.addEventListener('keydown', e => {
   if (UI.sheet.type === 'other' && e.target.tagName === 'INPUT') { e.preventDefault(); document.querySelector('[data-act="log-other"]').click(); }
   else if (UI.sheet.type === 'meal' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); }
 });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.bottle) { e.preventDefault(); e.target.blur(); }
+});
 // Coming back to the app on a new day jumps Today forward.
 let lastDay = today();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (today() !== lastDay) {
-    lastDay = today(); UI.viewDate = today(); UI.planDate = addDays(today(), 1); UI.weekStart = weekStartOf(today()); render();
+    lastDay = today(); UI.viewDate = today(); UI.drinkDate = today(); UI.planDate = addDays(today(), 1); UI.weekStart = weekStartOf(today()); render();
   }
   refresh();
 });
