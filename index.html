@@ -208,6 +208,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbx1ggG4Gn8F0Jkq1K-482VM
 
 const CATS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const REASONS = ['Hungry', 'No prep done', 'Unmotivated', 'Other'];
+const MAX_AHEAD = 14;   // how many days ahead you can plan
 const BOTTLES = [['morning', 'Morning bottle', 500], ['work', 'Work bottle', 1000], ['gym', 'Gym bottle', 1000]];
 const DRINKS = [
   ['coffee', 'Coffee', false], ['decaf-coffee', 'Decaf coffee', true],
@@ -469,6 +470,7 @@ function logBox(l, mini) {
 }
 
 function viewToday() {
+  if (UI.viewDate > today()) return viewPlan(true);
   const d = UI.viewDate, isToday = d === today();
   const plan = planFor(d), logs = logsFor(d);
   const done = logs.map(l => l.planId);
@@ -478,7 +480,7 @@ function viewToday() {
   <header class="head">
     <div class="titles"><h1>${relName(d)}</h1><p class="sub">${nice(d)}</p></div>
     <button class="arrow" data-act="day-prev" aria-label="Previous day">${chevron('l')}</button>
-    <button class="arrow" data-act="day-next" aria-label="Next day" ${isToday ? 'disabled' : ''}>${chevron('r')}</button>
+    <button class="arrow" data-act="day-next" aria-label="Next day">${chevron('r')}</button>
   </header>
   <label class="toggle-row"><span>Day off</span><input type="checkbox" data-act="dayoff" ${off ? 'checked' : ''}><span class="switch"></span></label>
   ${off ? '<p class="note">This day isn’t counted in your week.</p>' : ''}
@@ -494,17 +496,22 @@ function viewToday() {
   </div>`;
 }
 
-function viewPlan() {
+function viewPlan(fromToday) {
+  if (fromToday) UI.planDate = UI.viewDate;
   const d = UI.planDate, items = planFor(d).filter(p => mealById(p.mealId));
-  const atStart = d <= today();
+  const prev = fromToday ? 'day-prev' : 'plan-prev', next = fromToday ? 'day-next' : 'plan-next';
+  const atStart = !fromToday && d <= today();
+  const atEnd = d >= addDays(today(), MAX_AHEAD);
   return `
   <header class="head">
     <div class="titles"><h1>${relName(d)}</h1><p class="sub">${nice(d)}</p></div>
-    <button class="arrow" data-act="plan-prev" aria-label="Previous day" ${atStart ? 'disabled' : ''}>${chevron('l')}</button>
-    <button class="arrow" data-act="plan-next" aria-label="Next day">${chevron('r')}</button>
+    <button class="arrow" data-act="${prev}" aria-label="Previous day" ${atStart ? 'disabled' : ''}>${chevron('l')}</button>
+    <button class="arrow" data-act="${next}" aria-label="Next day" ${atEnd ? 'disabled' : ''}>${chevron('r')}</button>
   </header>
-  <p class="note">Add what you’ve prepped. It’ll be waiting on ${d === addDays(today(), 1) ? 'tomorrow’s' : dayName(d) + '’s'} screen.</p>
-  <h2>Prepped</h2>
+  <p class="note">${fromToday
+    ? 'Add what you’re going to eat. On the day, tap each one as you eat it.'
+    : 'Add what you’ve prepped. It’ll be waiting on ' + (d === addDays(today(), 1) ? 'tomorrow’s' : dayName(d) + '’s') + ' screen.'}</p>
+  <h2>${fromToday ? 'Planned' : 'Prepped'}</h2>
   ${items.length
     ? '<div class="boxes">' + items.map(p => `<div class="box prepped plan-item">${esc(mealById(p.mealId).name)}<button type="button" class="x" data-act="plan-remove" data-id="${p.id}" aria-label="Remove ${esc(mealById(p.mealId).name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('') + '</div>'
     : '<p class="empty">Nothing added yet.</p>'}
@@ -885,9 +892,9 @@ document.addEventListener('click', e => {
   const a = t.dataset.act, id = t.dataset.id, val = t.dataset.val, s = UI.sheet;
   switch (a) {
     case 'day-prev': UI.viewDate = addDays(UI.viewDate, -1); render(); break;
-    case 'day-next': if (UI.viewDate < today()) { UI.viewDate = addDays(UI.viewDate, 1); render(); } break;
+    case 'day-next': if (UI.viewDate < addDays(today(), MAX_AHEAD)) { UI.viewDate = addDays(UI.viewDate, 1); render(); } break;
     case 'plan-prev': if (UI.planDate > today()) { UI.planDate = addDays(UI.planDate, -1); render(); } break;
-    case 'plan-next': UI.planDate = addDays(UI.planDate, 1); render(); break;
+    case 'plan-next': if (UI.planDate < addDays(today(), MAX_AHEAD)) { UI.planDate = addDays(UI.planDate, 1); render(); } break;
     case 'week-prev': UI.weekStart = addDays(UI.weekStart, -7); render(); break;
     case 'week-next': if (UI.weekStart < weekStartOf(today())) { UI.weekStart = addDays(UI.weekStart, 7); render(); } break;
     case 'goto-day': { const d = t.dataset.date; if (d <= today()) { UI.viewDate = d; UI.tab = 'today'; render(); window.scrollTo(0, 0); } break; }
