@@ -206,7 +206,10 @@ body.saving #saving{opacity:1;animation:pulse 1s ease-in-out infinite}
 /* ===== Settings: paste your Apps Script web app URL here ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbx1ggG4Gn8F0Jkq1K-482VMRrWXk9zYiSJR9WbRP5Wm2utdhV-Wr74IGzRB6i3kJdDS/exec';
 
-const CATS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+const CATS = ['Meal 1', 'Meal 2', 'Meal 3', 'Meal 4', 'Meal 5'];
+// Meals saved under the old names move to a numbered slot. Change any of them by editing the meal.
+const OLD_CATS = { Breakfast: 'Meal 1', Lunch: 'Meal 2', Dinner: 'Meal 3', Snack: 'Meal 4' };
+const normCat = c => CATS.indexOf(c) > -1 ? c : (OLD_CATS[c] || 'Meal 1');
 const REASONS = ['Hungry', 'No prep done', 'Unmotivated', 'Other'];
 const MAX_AHEAD = 14;   // how many days ahead you can plan
 const BOTTLES = [['morning', 'Morning bottle', 500], ['work', 'Work bottle', 1000], ['gym', 'Gym bottle', 1000]];
@@ -241,18 +244,22 @@ function relName(s) {
   if (s === addDays(t, 1)) return 'Tomorrow';
   return dayName(s);
 }
-function guessCat() { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 20 ? 'Dinner' : 'Snack'; }
+// The picker opens on your next meal of the day: Meal 1 first, then Meal 2 once one meal is logged, and so on.
+function guessCat(date) {
+  const eaten = S.log.filter(l => l.date === (date || today()) && l.kind === 'bank').length;
+  return CATS[Math.min(eaten, CATS.length - 1)];
+}
 const chevron = dir => `<svg viewBox="0 0 24 24"><path d="${dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
 
 /* ---------- State ---------- */
 const S = { meals: [], log: [], plan: [], days: {}, weeks: {}, bottles: {}, drinks: [], wakes: [] };
 const UI = {
   tab: 'today', viewDate: today(), drinkDate: today(), planDate: addDays(today(), 1), weekStart: weekStartOf(today()),
-  mealCat: guessCat(), showArchived: false, chartType: 'line', chartMode: 'pct', sheet: null, sheetFresh: false
+  mealCat: 'Meal 1', showArchived: false, chartType: 'line', chartMode: 'pct', sheet: null, sheetFresh: false
 };
 
 function applyData(d) {
-  S.meals = (d.meals || []).map(m => Object.assign({}, m, { archived: m.archived === 'TRUE' || m.archived === true }));
+  S.meals = (d.meals || []).map(m => Object.assign({}, m, { category: normCat(m.category), archived: m.archived === 'TRUE' || m.archived === true }));
   S.log = d.log || [];
   S.plan = d.plan || [];
   S.days = {}; (d.days || []).forEach(r => { if (r.off === 'TRUE' || r.off === true) S.days[r.date] = true; });
@@ -534,7 +541,7 @@ function viewMeals() {
   <div class="head-row"><h1>My meals</h1><button class="btn small" data-act="add-meal">Add meal</button></div>
   ${seg(CATS, UI.mealCat, 'meal-cat')}
   ${list.length ? '<div class="grid">' + list.map(card).join('') + '</div>'
-    : `<p class="note">No ${UI.mealCat.toLowerCase()} meals yet. Add the ones you make, so they’re here when you can’t decide.</p>`}
+    : `<p class="note">Nothing in ${UI.mealCat} yet. Add the meals you make, so they’re here when you can’t decide.</p>`}
   ${archived.length ? `<button class="link" data-act="toggle-archived">${UI.showArchived ? 'Hide archived meals' : 'Show archived meals (' + archived.length + ')'}</button>` : ''}
   ${UI.showArchived && archived.length ? '<div class="grid">' + archived.map(card).join('') + '</div>' : ''}`;
 }
@@ -800,7 +807,7 @@ function sheetHtml(s) {
       <div class="pick-list">${list.length ? list.map(m => `<button type="button" class="pick" data-act="pick-meal" data-id="${m.id}">
         ${thumb(m, 'thumb')}<span class="pick-name">${esc(m.name)}</span>
         ${inPlan[m.id] ? `<span class="pill">Added${inPlan[m.id] > 1 ? ' ×' + inPlan[m.id] : ''}</span>` : ''}</button>`).join('')
-        : `<p class="empty" style="padding:8px 2px">No ${s.cat.toLowerCase()} meals yet. Add them in My meals.</p>`}</div>
+        : `<p class="empty" style="padding:8px 2px">Nothing in ${s.cat} yet. Add meals in My meals.</p>`}</div>
       ${s.mode === 'plan' ? '<button class="btn wide" data-act="close-sheet">Done</button>' : ''}`;
   }
   if (s.type === 'other') {
@@ -827,7 +834,7 @@ function sheetHtml(s) {
     const preview = s.photoPreview || (!s.removePhoto ? photoUrl(m) : '');
     return `<h2 class="sheet-title">${s.isNew ? 'Add a meal' : 'Edit meal'}</h2>
       <label class="field"><span>Name</span><input type="text" data-field="name" value="${esc(s.name)}" placeholder="e.g. Chicken, rice and greens" autocomplete="off" autocapitalize="sentences"></label>
-      <div class="field"><span>Meal time</span>${seg(CATS, s.cat, 'msheet-cat')}</div>
+      <div class="field"><span>Which meal of the day</span>${seg(CATS, s.cat, 'msheet-cat')}</div>
       <div class="field"><span>Photo</span>
         ${preview ? `<img class="photo" src="${esc(preview)}" alt="">` : ''}
         <div class="row">${preview
@@ -902,7 +909,7 @@ document.addEventListener('click', e => {
     case 'eat-plan': { const p = S.plan.find(x => x.id === id), m = p && mealById(p.mealId); if (m) logMeal(m, p.id); break; }
     case 'open-picker': {
       const mode = t.dataset.mode;
-      openSheet({ type: 'picker', mode, cat: mode === 'log' ? guessCat() : (UI.lastPlanCat || 'Lunch') });
+      openSheet({ type: 'picker', mode, cat: mode === 'log' ? guessCat(UI.viewDate) : (UI.lastPlanCat || 'Meal 1') });
       break;
     }
     case 'pick-cat': s.cat = val; if (s.mode === 'plan') UI.lastPlanCat = val; renderSheet(); break;
