@@ -134,6 +134,10 @@ textarea:focus{border-color:var(--accent);outline:none}
 .thumb{flex:none;width:52px;height:52px;border-radius:11px;object-fit:cover;background:var(--surface-2)}
 .thumb.ph{display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:22px}
 .pick-name{flex:1;font-weight:600}
+.pick-group{font-weight:600;font-size:14px;margin:12px 2px 2px}
+.pick-group:first-child{margin-top:0}
+.plan-item > span{display:flex;flex-direction:column}
+.slot{font-weight:400;font-size:13px}
 .pill{flex:none;font-size:13px;font-weight:700;padding:4px 9px;border-radius:9px;background:var(--green);border:1.5px solid var(--green-edge)}
 .detail-lines{margin-top:12px}
 .detail-lines p{margin-top:6px}
@@ -212,7 +216,14 @@ const OLD_CATS = { Breakfast: 'Small meals', Lunch: 'Main meals', Dinner: 'Main 
   'Meal 1': 'Main meals', 'Meal 2': 'Main meals', 'Meal 3': 'Main meals', 'Meal 4': 'Main meals', 'Meal 5': 'Main meals' };
 const normCat = c => CATS.indexOf(c) > -1 ? c : (OLD_CATS[c] || 'Main meals');
 const REASONS = ['Hungry', 'No prep done', 'Unmotivated', 'Other'];
-const MAX_AHEAD = 14;   // how many days ahead you can plan
+const MAX_AHEAD = 14;
+const SLOTS = ['1', '2', '3', '4', '5'];   // Meal 1 to Meal 5: which meal of the day
+const slotName = n => n ? 'Meal ' + n : '';
+// The first meal number not used yet in a list of planned or logged items.
+function nextSlot(items) {
+  const used = items.map(x => String(x.slot || ''));
+  return SLOTS.find(n => used.indexOf(n) < 0) || SLOTS[SLOTS.length - 1];
+}   // how many days ahead you can plan
 const BOTTLES = [['morning', 'Morning bottle', 500], ['work', 'Work bottle', 1000], ['gym', 'Gym bottle', 1000]];
 const DRINKS = [
   ['coffee', 'Coffee', false], ['decaf-coffee', 'Decaf coffee', true],
@@ -245,8 +256,6 @@ function relName(s) {
   if (s === addDays(t, 1)) return 'Tomorrow';
   return dayName(s);
 }
-// The picker opens on the category you last picked from, or Main meals.
-function guessCat() { return UI.lastPickCat || 'Main meals'; }
 const chevron = dir => `<svg viewBox="0 0 24 24"><path d="${dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
 
 /* ---------- State ---------- */
@@ -326,7 +335,8 @@ async function refresh() {
 /* ---------- Data lookups ---------- */
 const mealById = id => S.meals.find(m => m.id === id);
 const logsFor = date => S.log.filter(l => l.date === date).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
-const planFor = date => S.plan.filter(p => p.date === date).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+const slotKey = x => (x.slot ? String(x.slot) : '9') + (x.created || '');
+const planFor = date => S.plan.filter(p => p.date === date).sort((a, b) => slotKey(a).localeCompare(slotKey(b)));
 function useCounts() { const c = {}; S.log.forEach(l => { if (l.mealId) c[l.mealId] = (c[l.mealId] || 0) + 1; }); return c; }
 const byUse = c => (a, b) => (c[b.id] || 0) - (c[a.id] || 0) || a.name.localeCompare(b.name);
 function photoUrl(m) {
@@ -356,18 +366,21 @@ function weekStats(ws) {
 /* ---------- Actions ---------- */
 function newEntry(fields) {
   const date = UI.viewDate;
-  return Object.assign({ id: uid(), date, time: date === today() ? nowTime() : '', kind: 'bank', mealId: '', name: '', reason: '', planId: '', created: new Date().toISOString() }, fields);
+  return Object.assign({ id: uid(), date, time: date === today() ? nowTime() : '', kind: 'bank', mealId: '', name: '', reason: '', planId: '', slot: '', created: new Date().toISOString() }, fields);
 }
 function addEntry(entry) { S.log.push(entry); render(); save('addLog', { entry }); }
-function logMeal(meal, planId) {
+function logMeal(meal, planId, slot) {
+  const done = S.log.map(l => l.planId);
   if (!planId) {
-    const done = S.log.map(l => l.planId);
-    const open = planFor(UI.viewDate).find(p => p.mealId === meal.id && done.indexOf(p.id) < 0);
+    const plan = planFor(UI.viewDate).filter(p => p.mealId === meal.id && done.indexOf(p.id) < 0);
+    const open = plan.find(p => String(p.slot || '') === String(slot || '')) || plan[0];
     if (open) planId = open.id;
   }
-  const entry = newEntry({ kind: 'bank', mealId: meal.id, name: meal.name, planId: planId || '' });
+  const p = planId && S.plan.find(x => x.id === planId);
+  if (!slot && p) slot = p.slot || '';
+  const entry = newEntry({ kind: 'bank', mealId: meal.id, name: meal.name, planId: planId || '', slot: slot || '' });
   addEntry(entry);
-  toast('Logged ' + meal.name, () => removeLog(entry.id, true));
+  toast('Logged ' + (slot ? slotName(slot) + ': ' : '') + meal.name, () => removeLog(entry.id, true));
 }
 function logOther(name, reason) {
   const entry = newEntry({ kind: 'off', name, reason });
@@ -387,15 +400,15 @@ function setPlan(date, items) {
   render();
   save('setPlan', { date, items });
 }
-function planItem(date, mealId) { return { id: uid(), date, mealId, created: new Date(Date.now() + Math.random()).toISOString() }; }
+function planItem(date, mealId, slot) { return { id: uid(), date, mealId, slot: slot || '', created: new Date(Date.now() + Math.random()).toISOString() }; }
 function sameAsYesterday() {
   const date = UI.planDate, src = addDays(date, -1);
-  let ids = planFor(src).map(p => p.mealId);
-  if (!ids.length) ids = logsFor(src).filter(l => l.kind === 'bank').map(l => l.mealId);
-  ids = ids.filter(id => mealById(id));
-  if (!ids.length) { toast('Nothing to copy from ' + dayName(src)); return; }
+  let items = planFor(src).map(p => ({ mealId: p.mealId, slot: p.slot || '' }));
+  if (!items.length) items = logsFor(src).filter(l => l.kind === 'bank').map(l => ({ mealId: l.mealId, slot: l.slot || '' }));
+  items = items.filter(x => mealById(x.mealId));
+  if (!items.length) { toast('Nothing to copy from ' + dayName(src)); return; }
   const before = planFor(date);
-  setPlan(date, ids.map((id, i) => ({ id: uid(), date, mealId: id, created: new Date(Date.now() + i).toISOString() })));
+  setPlan(date, items.map((x, i) => ({ id: uid(), date, mealId: x.mealId, slot: x.slot, created: new Date(Date.now() + i).toISOString() })));
   toast('Copied ' + dayName(src) + '’s meals', () => setPlan(date, before));
 }
 function toggleDayOff(date) {
@@ -470,7 +483,7 @@ function seg(options, current, act) {
 function logBox(l, mini) {
   const cls = 'box ' + (l.kind === 'bank' ? 'green' : 'red') + (mini ? ' mini' : '');
   if (mini) return `<span class="${cls}">${esc(l.name)}</span>`;
-  const detail = (l.time || 'Added later') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
+  const detail = (l.slot ? slotName(l.slot) + ', ' : '') + (l.time || 'Added later') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
   return `<button type="button" class="${cls}" data-act="log-detail" data-id="${l.id}">${esc(l.name)}<small>${detail}</small></button>`;
 }
 
@@ -491,7 +504,7 @@ function viewToday() {
   ${off ? '<p class="note">This day isn’t counted in your week.</p>' : ''}
   <h2>Prepped</h2>
   ${open.length
-    ? '<div class="boxes">' + open.map(p => `<button type="button" class="box prepped" data-act="eat-plan" data-id="${p.id}">${esc(mealById(p.mealId).name)}<small>Tap when eaten</small></button>`).join('') + '</div>'
+    ? '<div class="boxes">' + open.map(p => `<button type="button" class="box prepped" data-act="eat-plan" data-id="${p.id}">${esc(mealById(p.mealId).name)}<small>${p.slot ? slotName(p.slot) + ', tap' : 'Tap'} when eaten</small></button>`).join('') + '</div>'
     : `<p class="empty">${plan.length ? 'Everything you prepped is eaten.' : 'Nothing prepped for this day.'}</p>`}
   <h2>Eaten</h2>
   ${logs.length ? '<div class="boxes">' + logs.map(l => logBox(l)).join('') + '</div>' : '<p class="empty">Nothing logged yet.</p>'}
@@ -518,7 +531,7 @@ function viewPlan(fromToday) {
     : 'Add what you’ve prepped. It’ll be waiting on ' + (d === addDays(today(), 1) ? 'tomorrow’s' : dayName(d) + '’s') + ' screen.'}</p>
   <h2>${fromToday ? 'Planned' : 'Prepped'}</h2>
   ${items.length
-    ? '<div class="boxes">' + items.map(p => `<div class="box prepped plan-item">${esc(mealById(p.mealId).name)}<button type="button" class="x" data-act="plan-remove" data-id="${p.id}" aria-label="Remove ${esc(mealById(p.mealId).name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('') + '</div>'
+    ? '<div class="boxes">' + items.map(p => `<div class="box prepped plan-item"><span>${p.slot ? `<small class="slot">${slotName(p.slot)}</small>` : ''}${esc(mealById(p.mealId).name)}</span><button type="button" class="x" data-act="plan-remove" data-id="${p.id}" aria-label="Remove ${esc(mealById(p.mealId).name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('') + '</div>'
     : '<p class="empty">Nothing added yet.</p>'}
   <div class="actions">
     <button class="btn" data-act="open-picker" data-mode="plan">Add a meal</button>
@@ -796,16 +809,20 @@ function showSetup() { openSheet({ type: 'setup' }); }
 function sheetHtml(s) {
   if (s.type === 'picker') {
     const c = useCounts();
-    const list = S.meals.filter(m => !m.archived && m.category === s.cat).sort(byUse(c));
-    const inPlan = {};
-    if (s.mode === 'plan') planFor(UI.planDate).forEach(p => { inPlan[p.mealId] = (inPlan[p.mealId] || 0) + 1; });
+    const live = S.meals.filter(m => !m.archived);
+    const inSlot = {};
+    if (s.mode === 'plan') planFor(UI.planDate).filter(p => String(p.slot || '') === s.slot).forEach(p => { inSlot[p.mealId] = (inSlot[p.mealId] || 0) + 1; });
     const title = s.mode === 'log' ? 'What are you eating?' : 'Add to ' + (UI.planDate === addDays(today(), 1) ? 'tomorrow' : nice(UI.planDate));
-    return `<h2 class="sheet-title">${title}</h2>
-      ${seg(CATS, s.cat, 'pick-cat')}
-      <div class="pick-list">${list.length ? list.map(m => `<button type="button" class="pick" data-act="pick-meal" data-id="${m.id}">
+    const row = m => `<button type="button" class="pick" data-act="pick-meal" data-id="${m.id}">
         ${thumb(m, 'thumb')}<span class="pick-name">${esc(m.name)}</span>
-        ${inPlan[m.id] ? `<span class="pill">Added${inPlan[m.id] > 1 ? ' ×' + inPlan[m.id] : ''}</span>` : ''}</button>`).join('')
-        : `<p class="empty" style="padding:8px 2px">Nothing in ${s.cat} yet. Add meals in My meals.</p>`}</div>
+        ${inSlot[m.id] ? `<span class="pill">Added${inSlot[m.id] > 1 ? ' ×' + inSlot[m.id] : ''}</span>` : ''}</button>`;
+    const groups = CATS.map(cat => {
+      const list = live.filter(m => m.category === cat).sort(byUse(c));
+      return list.length ? `<p class="pick-group">${cat}</p>` + list.map(row).join('') : '';
+    }).join('');
+    return `<h2 class="sheet-title">${title}</h2>
+      ${seg(SLOTS.map(n => [n, slotName(n)]), s.slot, 'pick-slot')}
+      <div class="pick-list">${groups || '<p class="empty" style="padding:8px 2px">No meals yet. Add some in My meals.</p>'}</div>
       ${s.mode === 'plan' ? '<button class="btn wide" data-act="close-sheet">Done</button>' : ''}`;
   }
   if (s.type === 'other') {
@@ -907,14 +924,19 @@ document.addEventListener('click', e => {
     case 'eat-plan': { const p = S.plan.find(x => x.id === id), m = p && mealById(p.mealId); if (m) logMeal(m, p.id); break; }
     case 'open-picker': {
       const mode = t.dataset.mode;
-      openSheet({ type: 'picker', mode, cat: mode === 'log' ? guessCat() : (UI.lastPlanCat || 'Main meals') });
+      openSheet({ type: 'picker', mode, slot: mode === 'log' ? nextSlot(logsFor(UI.viewDate).filter(l => l.kind === 'bank')) : nextSlot(planFor(UI.planDate)) });
       break;
     }
-    case 'pick-cat': s.cat = val; if (s.mode === 'plan') UI.lastPlanCat = val; else UI.lastPickCat = val; renderSheet(); break;
+    case 'pick-slot': s.slot = val; renderSheet(); break;
     case 'pick-meal': {
       const m = mealById(id); if (!m) break;
-      if (s.mode === 'log') { closeSheet(); logMeal(m); }
-      else { setPlan(UI.planDate, planFor(UI.planDate).concat(planItem(UI.planDate, m.id))); }
+      if (s.mode === 'log') { closeSheet(); logMeal(m, null, s.slot); }
+      else {
+        const items = planFor(UI.planDate).concat(planItem(UI.planDate, m.id, s.slot));
+        s.slot = nextSlot(items);   // move on to the next meal of the day
+        setPlan(UI.planDate, items);
+        toast('Added to ' + slotName(items[items.length - 1].slot) + ': ' + m.name);
+      }
       break;
     }
     case 'open-other': openSheet({ type: 'other', name: '', reason: '' }); setTimeout(() => { const i = document.querySelector('.sheet input'); if (i) i.focus(); }, 60); break;
