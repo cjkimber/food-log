@@ -206,10 +206,11 @@ body.saving #saving{opacity:1;animation:pulse 1s ease-in-out infinite}
 /* ===== Settings: paste your Apps Script web app URL here ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbx1ggG4Gn8F0Jkq1K-482VMRrWXk9zYiSJR9WbRP5Wm2utdhV-Wr74IGzRB6i3kJdDS/exec';
 
-const CATS = ['Meal 1', 'Meal 2', 'Meal 3', 'Meal 4', 'Meal 5'];
-// Meals saved under the old names move to a numbered slot. Change any of them by editing the meal.
-const OLD_CATS = { Breakfast: 'Meal 1', Lunch: 'Meal 2', Dinner: 'Meal 3', Snack: 'Meal 4' };
-const normCat = c => CATS.indexOf(c) > -1 ? c : (OLD_CATS[c] || 'Meal 1');
+const CATS = ['Early snacks', 'Main meals', 'Small meals'];
+// Meals saved under older names move to the nearest category. Change any of them by editing the meal.
+const OLD_CATS = { Breakfast: 'Small meals', Lunch: 'Main meals', Dinner: 'Main meals', Snack: 'Early snacks',
+  'Meal 1': 'Main meals', 'Meal 2': 'Main meals', 'Meal 3': 'Main meals', 'Meal 4': 'Main meals', 'Meal 5': 'Main meals' };
+const normCat = c => CATS.indexOf(c) > -1 ? c : (OLD_CATS[c] || 'Main meals');
 const REASONS = ['Hungry', 'No prep done', 'Unmotivated', 'Other'];
 const MAX_AHEAD = 14;   // how many days ahead you can plan
 const BOTTLES = [['morning', 'Morning bottle', 500], ['work', 'Work bottle', 1000], ['gym', 'Gym bottle', 1000]];
@@ -244,18 +245,15 @@ function relName(s) {
   if (s === addDays(t, 1)) return 'Tomorrow';
   return dayName(s);
 }
-// The picker opens on your next meal of the day: Meal 1 first, then Meal 2 once one meal is logged, and so on.
-function guessCat(date) {
-  const eaten = S.log.filter(l => l.date === (date || today()) && l.kind === 'bank').length;
-  return CATS[Math.min(eaten, CATS.length - 1)];
-}
+// The picker opens on the category you last picked from, or Main meals.
+function guessCat() { return UI.lastPickCat || 'Main meals'; }
 const chevron = dir => `<svg viewBox="0 0 24 24"><path d="${dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
 
 /* ---------- State ---------- */
 const S = { meals: [], log: [], plan: [], days: {}, weeks: {}, bottles: {}, drinks: [], wakes: [] };
 const UI = {
   tab: 'today', viewDate: today(), drinkDate: today(), planDate: addDays(today(), 1), weekStart: weekStartOf(today()),
-  mealCat: 'Meal 1', showArchived: false, chartType: 'line', chartMode: 'pct', sheet: null, sheetFresh: false
+  mealCat: 'Main meals', showArchived: false, chartType: 'line', chartMode: 'pct', sheet: null, sheetFresh: false
 };
 
 function applyData(d) {
@@ -834,7 +832,7 @@ function sheetHtml(s) {
     const preview = s.photoPreview || (!s.removePhoto ? photoUrl(m) : '');
     return `<h2 class="sheet-title">${s.isNew ? 'Add a meal' : 'Edit meal'}</h2>
       <label class="field"><span>Name</span><input type="text" data-field="name" value="${esc(s.name)}" placeholder="e.g. Chicken, rice and greens" autocomplete="off" autocapitalize="sentences"></label>
-      <div class="field"><span>Which meal of the day</span>${seg(CATS, s.cat, 'msheet-cat')}</div>
+      <div class="field"><span>Category</span>${seg(CATS, s.cat, 'msheet-cat')}</div>
       <div class="field"><span>Photo</span>
         ${preview ? `<img class="photo" src="${esc(preview)}" alt="">` : ''}
         <div class="row">${preview
@@ -909,10 +907,10 @@ document.addEventListener('click', e => {
     case 'eat-plan': { const p = S.plan.find(x => x.id === id), m = p && mealById(p.mealId); if (m) logMeal(m, p.id); break; }
     case 'open-picker': {
       const mode = t.dataset.mode;
-      openSheet({ type: 'picker', mode, cat: mode === 'log' ? guessCat(UI.viewDate) : (UI.lastPlanCat || 'Meal 1') });
+      openSheet({ type: 'picker', mode, cat: mode === 'log' ? guessCat() : (UI.lastPlanCat || 'Main meals') });
       break;
     }
-    case 'pick-cat': s.cat = val; if (s.mode === 'plan') UI.lastPlanCat = val; renderSheet(); break;
+    case 'pick-cat': s.cat = val; if (s.mode === 'plan') UI.lastPlanCat = val; else UI.lastPickCat = val; renderSheet(); break;
     case 'pick-meal': {
       const m = mealById(id); if (!m) break;
       if (s.mode === 'log') { closeSheet(); logMeal(m); }
