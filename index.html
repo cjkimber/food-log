@@ -134,8 +134,11 @@ textarea:focus{border-color:var(--accent);outline:none}
 .thumb{flex:none;width:52px;height:52px;border-radius:11px;object-fit:cover;background:var(--surface-2)}
 .thumb.ph{display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:22px}
 .pick-name{flex:1;font-weight:600}
-.pick-group{font-weight:600;font-size:14px;margin:12px 2px 2px}
-.pick-group:first-child{margin-top:0}
+.pick-group{width:100%;display:flex;align-items:center;gap:12px;background:var(--bg);border:0;border-radius:14px;padding:16px;text-align:left;font-weight:650;font-size:17px}
+.pick-group .count{font-weight:400;font-size:14px;margin-left:auto}
+.pick-group svg{flex:none;width:18px;height:18px;stroke:var(--text);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.pick-group[aria-expanded="true"] svg{transform:rotate(90deg)}
+.pick-items{display:flex;flex-direction:column;gap:8px;padding-left:10px}
 .plan-item > span{display:flex;flex-direction:column}
 .slot{font-weight:400;font-size:13px}
 .pill{flex:none;font-size:13px;font-weight:700;padding:4px 9px;border-radius:9px;background:var(--green);border:1.5px solid var(--green-edge)}
@@ -818,7 +821,11 @@ function sheetHtml(s) {
         ${inSlot[m.id] ? `<span class="pill">Added${inSlot[m.id] > 1 ? ' ×' + inSlot[m.id] : ''}</span>` : ''}</button>`;
     const groups = CATS.map(cat => {
       const list = live.filter(m => m.category === cat).sort(byUse(c));
-      return list.length ? `<p class="pick-group">${cat}</p>` + list.map(row).join('') : '';
+      if (!list.length) return '';
+      const open = !!(s.open && s.open[cat]);
+      return `<button type="button" class="pick-group" data-act="toggle-group" data-val="${esc(cat)}" aria-expanded="${open}">
+          <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>${esc(cat)}<span class="count">${list.length}</span></button>`
+        + (open ? '<div class="pick-items">' + list.map(row).join('') + '</div>' : '');
     }).join('');
     return `<h2 class="sheet-title">${title}</h2>
       ${seg(SLOTS.map(n => [n, slotName(n)]), s.slot, 'pick-slot')}
@@ -882,7 +889,9 @@ function renderSheet() {
   const html = UI.sheet ? sheetHtml(UI.sheet) : '';
   document.body.classList.toggle('sheet-open', !!html);
   if (!html) { UI.sheet = null; box.innerHTML = ''; return; }
+  const old = box.querySelector('.sheet'), top = old && !UI.sheetFresh ? old.scrollTop : 0;   // keep your place when the sheet redraws
   box.innerHTML = `<div class="overlay" id="overlay"><div class="sheet${UI.sheetFresh ? ' enter' : ''}" role="dialog" aria-modal="true">${html}</div></div>`;
+  if (top) box.querySelector('.sheet').scrollTop = top;
 }
 
 /* ---------- Render ---------- */
@@ -928,6 +937,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'pick-slot': s.slot = val; renderSheet(); break;
+    case 'toggle-group': s.open = s.open || {}; s.open[val] = !s.open[val]; renderSheet(); break;
     case 'pick-meal': {
       const m = mealById(id); if (!m) break;
       if (s.mode === 'log') { closeSheet(); logMeal(m, null, s.slot); }
