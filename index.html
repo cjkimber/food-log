@@ -1037,7 +1037,24 @@ document.addEventListener('visibilitychange', () => {
   refresh();
 });
 
+/* ---------- Updates ---------- */
+// Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
+const APP_VERSION = '6';
+async function checkForUpdate() {
+  try {
+    const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const v = String((await res.json()).v || '');
+    if (!v || v === APP_VERSION) return;
+    const tried = sessionStorage.getItem('fl_update');
+    if (tried === v) return;            // already tried this version once; don't loop
+    sessionStorage.setItem('fl_update', v);
+    location.replace(location.pathname + '?v=' + v);
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+
 /* ---------- Start ---------- */
+checkForUpdate();
 loadCache();
 render();
 if (!API_URL || API_URL.indexOf('PASTE') === 0) showSetup();
