@@ -139,7 +139,9 @@ textarea:focus{border-color:var(--accent);outline:none}
 .pick-group svg{flex:none;width:18px;height:18px;stroke:var(--text);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .pick-group[aria-expanded="true"] svg{transform:rotate(90deg)}
 .pick-items{display:flex;flex-direction:column;gap:8px;padding-left:10px}
-.plan-item > span{display:flex;flex-direction:column}
+.plan-open{display:flex;flex-direction:column;align-items:flex-start;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left}
+.time-field{margin-top:14px}
+.time-field input[type=time]{width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:11px 14px;font-size:18px;color:#fff}
 .slot{font-weight:400;font-size:13px}
 .pill{flex:none;font-size:13px;font-weight:700;padding:4px 9px;border-radius:9px;background:var(--green);border:1.5px solid var(--green-edge)}
 .detail-lines{margin-top:12px}
@@ -222,6 +224,11 @@ const REASONS = ['Hungry', 'No prep done', 'Unmotivated', 'Other'];
 const MAX_AHEAD = 14;
 const SLOTS = ['1', '2', '3', '4', '5'];   // Meal 1 to Meal 5: which meal of the day
 const slotName = n => n ? 'Meal ' + n : '';
+// The planned time already set for a meal number on the day being planned.
+function slotTime(slot, items) {
+  const p = (items || planFor(UI.planDate)).find(x => String(x.slot || '') === String(slot) && x.time);
+  return p ? p.time : '';
+}
 // The first meal number not used yet in a list of planned or logged items.
 function nextSlot(items) {
   const used = items.map(x => String(x.slot || ''));
@@ -338,7 +345,7 @@ async function refresh() {
 /* ---------- Data lookups ---------- */
 const mealById = id => S.meals.find(m => m.id === id);
 const logsFor = date => S.log.filter(l => l.date === date).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
-const slotKey = x => (x.slot ? String(x.slot) : '9') + (x.created || '');
+const slotKey = x => (x.slot ? String(x.slot) : '9') + (x.time || '99:99') + (x.created || '');
 const planFor = date => S.plan.filter(p => p.date === date).sort((a, b) => slotKey(a).localeCompare(slotKey(b)));
 function useCounts() { const c = {}; S.log.forEach(l => { if (l.mealId) c[l.mealId] = (c[l.mealId] || 0) + 1; }); return c; }
 const byUse = c => (a, b) => (c[b.id] || 0) - (c[a.id] || 0) || a.name.localeCompare(b.name);
@@ -372,7 +379,7 @@ function newEntry(fields) {
   return Object.assign({ id: uid(), date, time: date === today() ? nowTime() : '', kind: 'bank', mealId: '', name: '', reason: '', planId: '', slot: '', created: new Date().toISOString() }, fields);
 }
 function addEntry(entry) { S.log.push(entry); render(); save('addLog', { entry }); }
-function logMeal(meal, planId, slot) {
+function logMeal(meal, planId, slot, time) {
   const done = S.log.map(l => l.planId);
   if (!planId) {
     const plan = planFor(UI.viewDate).filter(p => p.mealId === meal.id && done.indexOf(p.id) < 0);
@@ -381,9 +388,11 @@ function logMeal(meal, planId, slot) {
   }
   const p = planId && S.plan.find(x => x.id === planId);
   if (!slot && p) slot = p.slot || '';
-  const entry = newEntry({ kind: 'bank', mealId: meal.id, name: meal.name, planId: planId || '', slot: slot || '' });
+  const fields = { kind: 'bank', mealId: meal.id, name: meal.name, planId: planId || '', slot: slot || '' };
+  if (time) fields.time = time;
+  const entry = newEntry(fields);
   addEntry(entry);
-  toast('Logged ' + (slot ? slotName(slot) + ': ' : '') + meal.name, () => removeLog(entry.id, true));
+  toast('Logged ' + (slot ? slotName(slot) + ': ' : '') + meal.name + (entry.time ? ' at ' + entry.time : ''), () => removeLog(entry.id, true));
 }
 function logOther(name, reason) {
   const entry = newEntry({ kind: 'off', name, reason });
@@ -398,20 +407,37 @@ function removeLog(id, quiet) {
   save('removeLog', { id });
   if (!quiet) toast('Removed ' + entry.name, () => addEntry(entry));
 }
+// Change the time on a logged meal: the Sheet has no edit for log rows, so it is removed and added again.
+function setLogTime(id, time) {
+  const entry = S.log.find(l => l.id === id); if (!entry || !time || entry.time === time) return;
+  const updated = Object.assign({}, entry, { time });
+  S.log = S.log.map(l => l.id === id ? updated : l);
+  render();
+  save('removeLog', { id }).then(() => save('addLog', { entry: updated }));
+  toast('Changed to ' + time);
+}
+function setPlanTime(id, time) {
+  const date = UI.planDate;
+  setPlan(date, planFor(date).map(p => p.id === id ? Object.assign({}, p, { time: time || '' }) : p));
+}
+// The time shown in a time box: now for today, otherwise the planned time.
+const defaultEatTime = (date, planned) => date === today() ? nowTime() : (planned || '12:00');
+const plannedFor = l => { const p = l.planId && S.plan.find(x => x.id === l.planId); return p && p.time ? p.time : ''; };
+
 function setPlan(date, items) {
   S.plan = S.plan.filter(p => p.date !== date).concat(items);
   render();
   save('setPlan', { date, items });
 }
-function planItem(date, mealId, slot) { return { id: uid(), date, mealId, slot: slot || '', created: new Date(Date.now() + Math.random()).toISOString() }; }
+function planItem(date, mealId, slot, time) { return { id: uid(), date, mealId, slot: slot || '', time: time || '', created: new Date(Date.now() + Math.random()).toISOString() }; }
 function sameAsYesterday() {
   const date = UI.planDate, src = addDays(date, -1);
-  let items = planFor(src).map(p => ({ mealId: p.mealId, slot: p.slot || '' }));
-  if (!items.length) items = logsFor(src).filter(l => l.kind === 'bank').map(l => ({ mealId: l.mealId, slot: l.slot || '' }));
+  let items = planFor(src).map(p => ({ mealId: p.mealId, slot: p.slot || '', time: p.time || '' }));
+  if (!items.length) items = logsFor(src).filter(l => l.kind === 'bank').map(l => ({ mealId: l.mealId, slot: l.slot || '', time: l.time || '' }));
   items = items.filter(x => mealById(x.mealId));
   if (!items.length) { toast('Nothing to copy from ' + dayName(src)); return; }
   const before = planFor(date);
-  setPlan(date, items.map((x, i) => ({ id: uid(), date, mealId: x.mealId, slot: x.slot, created: new Date(Date.now() + i).toISOString() })));
+  setPlan(date, items.map((x, i) => ({ id: uid(), date, mealId: x.mealId, slot: x.slot, time: x.time, created: new Date(Date.now() + i).toISOString() })));
   toast('Copied ' + dayName(src) + '’s meals', () => setPlan(date, before));
 }
 function toggleDayOff(date) {
@@ -486,7 +512,8 @@ function seg(options, current, act) {
 function logBox(l, mini) {
   const cls = 'box ' + (l.kind === 'bank' ? 'green' : 'red') + (mini ? ' mini' : '');
   if (mini) return `<span class="${cls}">${esc(l.name)}</span>`;
-  const detail = (l.slot ? slotName(l.slot) + ', ' : '') + (l.time || 'Added later') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
+  const pt = plannedFor(l);
+  const detail = (l.slot ? slotName(l.slot) + ', ' : '') + (l.time ? 'ate ' + l.time : 'no time') + (pt && pt !== l.time ? ' (planned ' + pt + ')' : '') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
   return `<button type="button" class="${cls}" data-act="log-detail" data-id="${l.id}">${esc(l.name)}<small>${detail}</small></button>`;
 }
 
@@ -507,7 +534,7 @@ function viewToday() {
   ${off ? '<p class="note">This day isn’t counted in your week.</p>' : ''}
   <h2>Prepped</h2>
   ${open.length
-    ? '<div class="boxes">' + open.map(p => `<button type="button" class="box prepped" data-act="eat-plan" data-id="${p.id}">${esc(mealById(p.mealId).name)}<small>${p.slot ? slotName(p.slot) + ', tap' : 'Tap'} when eaten</small></button>`).join('') + '</div>'
+    ? '<div class="boxes">' + open.map(p => `<button type="button" class="box prepped" data-act="eat-plan" data-id="${p.id}">${esc(mealById(p.mealId).name)}<small>${[slotName(p.slot), p.time ? 'planned ' + p.time : ''].filter(Boolean).join(', ')}${p.slot || p.time ? '. ' : ''}Tap when eaten</small></button>`).join('') + '</div>'
     : `<p class="empty">${plan.length ? 'Everything you prepped is eaten.' : 'Nothing prepped for this day.'}</p>`}
   <h2>Eaten</h2>
   ${logs.length ? '<div class="boxes">' + logs.map(l => logBox(l)).join('') + '</div>' : '<p class="empty">Nothing logged yet.</p>'}
@@ -534,7 +561,7 @@ function viewPlan(fromToday) {
     : 'Add what you’ve prepped. It’ll be waiting on ' + (d === addDays(today(), 1) ? 'tomorrow’s' : dayName(d) + '’s') + ' screen.'}</p>
   <h2>${fromToday ? 'Planned' : 'Prepped'}</h2>
   ${items.length
-    ? '<div class="boxes">' + items.map(p => `<div class="box prepped plan-item"><span>${p.slot ? `<small class="slot">${slotName(p.slot)}</small>` : ''}${esc(mealById(p.mealId).name)}</span><button type="button" class="x" data-act="plan-remove" data-id="${p.id}" aria-label="Remove ${esc(mealById(p.mealId).name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('') + '</div>'
+    ? '<div class="boxes">' + items.map(p => `<div class="box prepped plan-item"><button type="button" class="plan-open" data-act="plan-edit" data-id="${p.id}">${p.slot || p.time ? `<small class="slot">${[slotName(p.slot), p.time].filter(Boolean).join(', ')}</small>` : ''}${esc(mealById(p.mealId).name)}</button><button type="button" class="x" data-act="plan-remove" data-id="${p.id}" aria-label="Remove ${esc(mealById(p.mealId).name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('') + '</div>'
     : '<p class="empty">Nothing added yet.</p>'}
   <div class="actions">
     <button class="btn" data-act="open-picker" data-mode="plan">Add a meal</button>
@@ -829,6 +856,8 @@ function sheetHtml(s) {
     }).join('');
     return `<h2 class="sheet-title">${title}</h2>
       ${seg(SLOTS.map(n => [n, slotName(n)]), s.slot, 'pick-slot')}
+      <label class="field time-field"><span>${s.mode === 'log' ? 'Time you ate it' : 'Time you plan to eat ' + slotName(s.slot)}</span>
+        <input type="time" data-field="time" value="${esc(s.time || '')}"></label>
       <div class="pick-list">${groups || '<p class="empty" style="padding:8px 2px">No meals yet. Add some in My meals.</p>'}</div>
       ${s.mode === 'plan' ? '<button class="btn wide" data-act="close-sheet">Done</button>' : ''}`;
   }
@@ -838,6 +867,23 @@ function sheetHtml(s) {
       <div class="field"><span>Why?</span><div class="chips">${REASONS.map(r => `<button type="button" class="chip-btn${s.reason === r ? ' on' : ''}" data-act="reason" data-val="${r}">${r}</button>`).join('')}</div></div>
       <button class="btn wide" data-act="log-other">Log it</button>`;
   }
+  if (s.type === 'eat') {
+    const p = S.plan.find(x => x.id === s.id), m = p && mealById(p.mealId);
+    if (!m) return '';
+    return `<h2 class="sheet-title">${esc(m.name)}</h2>
+      <p class="note">${[slotName(p.slot), p.time ? 'planned for ' + p.time : ''].filter(Boolean).join(', ')}</p>
+      <label class="field"><span>Time you ate it</span><input type="time" data-field="time" value="${esc(s.time || '')}"></label>
+      <button class="btn wide" data-act="confirm-eat">Log it</button>`;
+  }
+  if (s.type === 'plan-edit') {
+    const p = S.plan.find(x => x.id === s.id), m = p && mealById(p.mealId);
+    if (!m) return '';
+    return `<h2 class="sheet-title">${esc(m.name)}</h2>
+      <p class="note">${[slotName(p.slot), nice(p.date)].filter(Boolean).join(', ')}</p>
+      <label class="field"><span>Time you plan to eat it</span><input type="time" data-field="time" value="${esc(s.time || '')}"></label>
+      <button class="btn wide" data-act="save-plan-time">Save time</button>
+      <button class="btn danger wide" data-act="remove-plan">Remove from plan</button>`;
+  }
   if (s.type === 'detail') {
     const l = S.log.find(x => x.id === s.id);
     if (!l) return '';
@@ -846,9 +892,11 @@ function sheetHtml(s) {
       ${pu ? `<img class="photo" src="${esc(pu)}" alt="">` : ''}
       <div class="detail-lines">
         <p>${l.kind === 'bank' ? 'From your meals' : 'Something else'}${l.planId ? ', prepped the day before' : ''}</p>
-        <p>${nice(l.date)}${l.time ? ' at ' + l.time : ', added later'}</p>
+        <p>${[slotName(l.slot), nice(l.date)].filter(Boolean).join(', ')}${plannedFor(l) ? ', planned for ' + plannedFor(l) : ''}</p>
         ${l.reason ? `<p>Reason: ${esc(l.reason)}</p>` : ''}
       </div>
+      <label class="field"><span>Time you ate it</span><input type="time" data-field="time" value="${esc(s.time || '')}"></label>
+      <button class="btn wide" data-act="save-log-time">Save time</button>
       <button class="btn danger wide" data-act="remove-log" data-id="${l.id}">Remove from log</button>`;
   }
   if (s.type === 'meal') {
@@ -930,20 +978,31 @@ document.addEventListener('click', e => {
     case 'week-next': if (UI.weekStart < weekStartOf(today())) { UI.weekStart = addDays(UI.weekStart, 7); render(); } break;
     case 'goto-day': { const d = t.dataset.date; if (d <= today()) { UI.viewDate = d; UI.tab = 'today'; render(); window.scrollTo(0, 0); } break; }
 
-    case 'eat-plan': { const p = S.plan.find(x => x.id === id), m = p && mealById(p.mealId); if (m) logMeal(m, p.id); break; }
-    case 'open-picker': {
-      const mode = t.dataset.mode;
-      openSheet({ type: 'picker', mode, slot: mode === 'log' ? nextSlot(logsFor(UI.viewDate).filter(l => l.kind === 'bank')) : nextSlot(planFor(UI.planDate)) });
+    case 'eat-plan': { const p = S.plan.find(x => x.id === id); if (p && mealById(p.mealId)) openSheet({ type: 'eat', id, time: defaultEatTime(UI.viewDate, p.time) }); break; }
+    case 'confirm-eat': {
+      const p = S.plan.find(x => x.id === s.id), m = p && mealById(p.mealId);
+      closeSheet(); if (m) logMeal(m, p.id, p.slot, s.time);
       break;
     }
-    case 'pick-slot': s.slot = val; renderSheet(); break;
+    case 'plan-edit': { const p = S.plan.find(x => x.id === id); if (p) openSheet({ type: 'plan-edit', id, time: p.time || '' }); break; }
+    case 'save-plan-time': { const id2 = s.id, time = s.time; closeSheet(); setPlanTime(id2, time); toast(time ? 'Planned for ' + time : 'Time cleared'); break; }
+    case 'remove-plan': { const id2 = s.id; closeSheet(); setPlan(UI.planDate, planFor(UI.planDate).filter(p => p.id !== id2)); break; }
+    case 'save-log-time': { const id2 = s.id, time = s.time; closeSheet(); setLogTime(id2, time); break; }
+    case 'open-picker': {
+      const mode = t.dataset.mode;
+      if (mode === 'log') openSheet({ type: 'picker', mode, slot: nextSlot(logsFor(UI.viewDate).filter(l => l.kind === 'bank')), time: defaultEatTime(UI.viewDate) });
+      else { const slot = nextSlot(planFor(UI.planDate)); openSheet({ type: 'picker', mode, slot, time: slotTime(slot) }); }
+      break;
+    }
+    case 'pick-slot': s.slot = val; if (s.mode === 'plan') s.time = slotTime(val); renderSheet(); break;
     case 'toggle-group': s.open = s.open || {}; s.open[val] = !s.open[val]; renderSheet(); break;
     case 'pick-meal': {
       const m = mealById(id); if (!m) break;
-      if (s.mode === 'log') { closeSheet(); logMeal(m, null, s.slot); }
+      if (s.mode === 'log') { closeSheet(); logMeal(m, null, s.slot, s.time); }
       else {
-        const items = planFor(UI.planDate).concat(planItem(UI.planDate, m.id, s.slot));
+        const items = planFor(UI.planDate).concat(planItem(UI.planDate, m.id, s.slot, s.time));
         s.slot = nextSlot(items);   // move on to the next meal of the day
+        s.time = slotTime(s.slot, items);
         setPlan(UI.planDate, items);
         toast('Added to ' + slotName(items[items.length - 1].slot) + ': ' + m.name);
       }
@@ -957,7 +1016,7 @@ document.addEventListener('click', e => {
       closeSheet(); logOther(name, s.reason);
       break;
     }
-    case 'log-detail': openSheet({ type: 'detail', id }); break;
+    case 'log-detail': { const l = S.log.find(x => x.id === id); openSheet({ type: 'detail', id, time: (l && l.time) || '' }); break; }
     case 'remove-log': closeSheet(); removeLog(id); break;
 
     case 'plan-remove': setPlan(UI.planDate, planFor(UI.planDate).filter(p => p.id !== id)); break;
@@ -1039,7 +1098,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Updates ---------- */
 // Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
-const APP_VERSION = '6';
+const APP_VERSION = '7';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
