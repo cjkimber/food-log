@@ -187,6 +187,32 @@ textarea:focus{outline:3px solid var(--purple);outline-offset:1px}
 .wake-btn svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .export{margin-top:36px;padding-top:20px;border-top:3px solid var(--line)}
 
+/* The + button */
+body.has-fab main{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
+.fab{position:fixed;z-index:45;right:max(18px,calc((100vw - 640px) / 2 + 18px));bottom:calc(92px + env(safe-area-inset-bottom,0px));
+  --rows:3;width:64px;height:64px;border-radius:18px;background:var(--accent);border:3px solid var(--line);box-shadow:var(--shadow-sm);overflow:hidden;
+  transition:width .34s cubic-bezier(.34,1.45,.64,1),height .34s cubic-bezier(.34,1.45,.64,1),background-color .2s,border-radius .3s}
+.fab[hidden]{display:none}
+.fab.open{width:236px;height:calc(var(--rows) * 54px + 14px);background:var(--surface);border-radius:16px;
+  transition:width .36s cubic-bezier(.34,1.45,.64,1),height .36s cubic-bezier(.34,1.45,.64,1),background-color .12s,border-radius .3s}
+.fab.done{width:138px;background:var(--green)}
+.fab-main{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:none;padding:0 14px;font-weight:700;font-size:16px;color:var(--text);
+  transition:opacity .18s .08s}
+.fab.open .fab-main{opacity:0;pointer-events:none;transition:opacity .1s}
+.fab-main svg{flex:none;width:30px;height:30px;stroke:currentColor;stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.34,1.45,.64,1)}
+.fab-tick{display:none}
+.fab.done .fab-plus{display:none}
+.fab.done .fab-tick{display:block;width:24px;height:24px}
+.fab-label:empty{display:none}
+.fab-main:active{transform:translate(2px,2px)}
+.fab-menu{position:absolute;left:7px;right:7px;bottom:7px;display:flex;flex-direction:column;gap:4px;opacity:0;pointer-events:none;transition:opacity .1s}
+.fab.open .fab-menu{opacity:1;pointer-events:auto;transition:opacity .2s .1s}
+.fab-menu button{display:flex;align-items:center;gap:12px;width:100%;height:50px;padding:0 12px;border:2px solid transparent;border-radius:10px;background:none;font-weight:700;font-size:16px;text-align:left;white-space:nowrap}
+.fab-menu button[hidden]{display:none}
+.fab-menu button:hover,.fab-menu button:focus-visible{background:var(--yellow);border-color:var(--line);outline:none}
+.fab-menu button:active{background:var(--accent);border-color:var(--line)}
+.fab-menu svg{flex:none;width:22px;height:22px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
 /* Nav, toast, saving */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:3px solid var(--line);display:flex;justify-content:center;
   padding-bottom:env(safe-area-inset-bottom,0px);z-index:40}
@@ -197,6 +223,7 @@ nav button.on{background:var(--accent);border-color:var(--line);font-weight:700}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;
   background:var(--yellow);color:var(--text);border:2px solid var(--line);box-shadow:var(--shadow-sm);border-radius:12px;padding:10px 8px 10px 14px;display:flex;align-items:center;gap:12px;
   width:max-content;max-width:calc(100% - 32px);font-weight:700;font-size:15px;transition:opacity .2s,transform .2s;z-index:60}
+body.has-fab #toast{bottom:calc(172px + env(safe-area-inset-bottom,0px))}
 body.sheet-open #toast{bottom:auto;top:calc(14px + env(safe-area-inset-top,0px))}
 #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast span{padding-right:8px}
@@ -214,6 +241,18 @@ body.saving #saving{opacity:1;animation:pulse 1s ease-in-out infinite}
 <div id="saving" aria-hidden="true"></div>
 <main id="app"></main>
 <div id="sheet"></div>
+<div id="fab" class="fab" hidden>
+  <button type="button" class="fab-main" data-act="fab-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="fab-menu" aria-label="Add">
+    <svg class="fab-plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <svg class="fab-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    <span class="fab-label" aria-live="polite"></span>
+  </button>
+  <div class="fab-menu" id="fab-menu" role="menu" aria-label="Add">
+    <button type="button" role="menuitem" data-act="fab-log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M9 7.5c0-1.6 1.5-1.6 1.5-3.5M14 7.5c0-1.6 1.5-1.6 1.5-3.5"/></svg>Log a meal</button>
+    <button type="button" role="menuitem" data-act="fab-other"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M8 7V5h8v2M4 12h16"/></svg>Something else</button>
+    <button type="button" role="menuitem" data-act="fab-wake" class="fab-wake"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>I woke up</button>
+  </div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="cam" accept="image/*" hidden>
 
@@ -415,7 +454,7 @@ function newEntry(fields) {
   const date = UI.viewDate;
   return Object.assign({ id: uid(), date, time: date === today() ? nowTime() : '', kind: 'bank', mealId: '', name: '', reason: '', planId: '', slot: '', created: new Date().toISOString() }, fields);
 }
-function addEntry(entry) { S.log.push(entry); render(); save('addLog', { entry }); }
+function addEntry(entry) { S.log.push(entry); render(); save('addLog', { entry }); fabDone('Logged'); }
 function logMeal(meal, planId, slot, time) {
   const done = S.log.map(l => l.planId);
   if (!planId) {
@@ -575,10 +614,7 @@ function viewToday() {
     : `<p class="empty">${plan.length ? 'Everything you prepped is eaten.' : 'Nothing prepped for this day.'}</p>`}
   <h2>Eaten</h2>
   ${logs.length ? '<div class="boxes">' + logs.map(l => logBox(l)).join('') + '</div>' : '<p class="empty">Nothing logged yet.</p>'}
-  <div class="actions">
-    <button class="btn" data-act="open-picker" data-mode="log">Log a meal</button>
-    <button class="btn ghost" data-act="open-other">Something else</button>
-  </div>`;
+`;
 }
 
 function viewPlan(fromToday) {
@@ -758,6 +794,7 @@ function removeDrink(id, quiet) {
   if (!quiet) toast('Removed ' + drink.name, () => { S.drinks.push(drink); render(); save('addDrink', { drink }); });
 }
 function wakeNow() {
+  setTimeout(() => fabDone('Logged'), 0);
   const d = new Date(), date = ymd(d), time = nowTime();
   const night = time < '12:00' ? addDays(date, -1) : date;
   const wake = { id: uid(), night, date, time, created: d.toISOString() };
@@ -988,7 +1025,44 @@ function render() {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   renderSheet();
+  renderFab();
 }
+
+/* ---------- The + button ---------- */
+let fabOpen = false, fabDoneTimer;
+function renderFab() {
+  const fab = $('#fab'), show = UI.tab === 'today' && UI.viewDate <= today();
+  fab.hidden = !show;
+  document.body.classList.toggle('has-fab', show);
+  if (!show && fabOpen) setFab(false);
+  fab.querySelector('.fab-wake').hidden = UI.viewDate !== today();
+  fab.style.setProperty('--rows', UI.viewDate === today() ? 3 : 2);
+}
+function setFab(open, keyboard) {
+  fabOpen = open;
+  const fab = $('#fab'), main = fab.querySelector('.fab-main');
+  fab.classList.toggle('open', open);
+  main.setAttribute('aria-expanded', String(open));
+  fab.querySelectorAll('.fab-menu button').forEach(b => { b.tabIndex = open ? 0 : -1; });
+  if (open) { clearTimeout(fabDoneTimer); fab.classList.remove('done'); }
+  if (open && keyboard) setTimeout(() => { const b = fab.querySelector('.fab-menu button:not([hidden])'); if (b) b.focus(); }, 60);
+  if (!open && keyboard) main.focus();
+}
+// After logging, the button shows a tick and a word for a moment.
+function fabDone(word) {
+  const fab = $('#fab'); if (fab.hidden) return;
+  fab.querySelector('.fab-label').textContent = word;
+  fab.classList.add('done');
+  clearTimeout(fabDoneTimer);
+  fabDoneTimer = setTimeout(() => { fab.classList.remove('done'); fab.querySelector('.fab-label').textContent = ''; }, 1600);
+}
+// A tap outside closes the menu and does nothing else, so nothing underneath gets pressed by accident.
+let swallowClick = false;
+document.addEventListener('pointerdown', e => {
+  if (fabOpen && !e.target.closest('#fab')) { setFab(false); swallowClick = true; setTimeout(() => { swallowClick = false; }, 500); }
+});
+document.addEventListener('click', e => { if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('keydown', e => { if (fabOpen && e.key === 'Escape') { e.preventDefault(); setFab(false, true); } });
 
 /* ---------- Events ---------- */
 let noteTimer;
@@ -1045,6 +1119,10 @@ document.addEventListener('click', e => {
       }
       break;
     }
+    case 'fab-toggle': setFab(!fabOpen, e.detail === 0); break;
+    case 'fab-log': setFab(false); openSheet({ type: 'picker', mode: 'log', slot: nextSlot(logsFor(UI.viewDate).filter(l => l.kind === 'bank')), time: defaultEatTime(UI.viewDate) }); break;
+    case 'fab-other': setFab(false); openSheet({ type: 'other', name: '', reason: '' }); setTimeout(() => { const i = document.querySelector('.sheet input'); if (i) i.focus(); }, 60); break;
+    case 'fab-wake': setFab(false); wakeNow(); break;
     case 'open-other': openSheet({ type: 'other', name: '', reason: '' }); setTimeout(() => { const i = document.querySelector('.sheet input'); if (i) i.focus(); }, 60); break;
     case 'reason': s.reason = s.reason === val ? '' : val; renderSheet(); break;
     case 'log-other': {
@@ -1135,7 +1213,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Updates ---------- */
 // Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
-const APP_VERSION = '9';
+const APP_VERSION = '10';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
