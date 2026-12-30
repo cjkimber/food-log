@@ -168,7 +168,7 @@ textarea:focus{outline:3px solid var(--purple);outline-offset:1px}
 .bottle{display:flex;align-items:center;gap:12px;background:var(--surface);border:3px solid var(--line);box-shadow:var(--shadow-sm);border-radius:12px;padding:10px 12px 10px 14px}
 .bottle-morning{background:var(--yellow)}
 .bottle-work{background:var(--blue)}
-.bottle-gym{background:var(--mint)}
+.bottle-gym,.bottle-gym500{background:var(--mint)}
 .bottle-extra{position:relative}
 /* A small remove button tucked into the top right corner, with a larger invisible tap area */
 .bottle-x{position:absolute;top:-11px;right:-11px;width:26px;height:26px;border:2px solid var(--line);background:var(--surface);border-radius:50%;display:grid;place-items:center;padding:0;z-index:1}
@@ -324,6 +324,8 @@ function nextSlot(items) {
   return SLOTS.find(n => used.indexOf(n) < 0) || SLOTS[SLOTS.length - 1];
 }   // how many days ahead you can plan
 const BOTTLES = [['morning', 'Morning bottle', 500], ['work', 'Work bottle', 1000], ['gym', 'Gym bottle', 1000]];
+// Bottles you can add with the + by Bottles: the three above, plus a smaller gym bottle.
+const EXTRA_BOTTLES = BOTTLES.concat([['gym500', 'Gym bottle', 500]]);
 const DRINKS = [
   ['coffee', 'Coffee', false], ['decaf-coffee', 'Decaf coffee', true],
   ['tea', 'Tea', false], ['decaf-tea', 'Decaf tea', true],
@@ -788,7 +790,7 @@ const isBottle = x => String(x.type || '').indexOf('bottle-') === 0;
 const drinksFor = date => S.drinks.filter(x => x.date === date && !isBottle(x)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 // Extra bottles added with the + by Bottles, in the order they were added.
 const extraBottlesFor = date => S.drinks.filter(x => x.date === date && isBottle(x)).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
-const bottlePreset = x => BOTTLES.find(b => 'bottle-' + b[0] === x.type) || ['work', 'Bottle', 1000];
+const bottlePreset = x => EXTRA_BOTTLES.find(b => 'bottle-' + b[0] === x.type) || ['work', 'Bottle', 1000];
 const wakesFor = night => S.wakes.filter(w => w.night === night).sort((a, b) => nightKey(a.time).localeCompare(nightKey(b.time)));
 function bottleMl(date) {
   const b = S.bottles[date] || {};
@@ -798,7 +800,7 @@ function bottleMl(date) {
   return any ? ml : null;
 }
 function addExtraBottle(key) {
-  const preset = BOTTLES.find(b => b[0] === key); if (!preset) return;
+  const preset = EXTRA_BOTTLES.find(b => b[0] === key); if (!preset) return;
   const drink = { id: uid(), date: UI.drinkDate, time: UI.drinkDate === today() ? nowTime() : '', type: 'bottle-' + key, name: preset[1], pct: '', created: new Date().toISOString() };
   S.drinks.push(drink); render();
   save('addDrink', { drink });
@@ -883,8 +885,8 @@ function viewDrinks() {
   const seen = {};
   const extraRows = extraBottlesFor(d).map(x => {
     const [k, label, size] = bottlePreset(x);
-    seen[k] = (seen[k] || 1) + 1;
-    const name = label + ' ' + seen[k], v = x.pct || '';
+    seen[label] = (seen[label] || 1) + 1;   // numbered by name, so a 500 ml gym bottle is still "Gym bottle 2"
+    const name = label + ' ' + seen[label], v = x.pct || '';
     const sub = (size === 500 ? '500 ml' : '1 litre') + (v !== '' ? ', ' + Math.round(Number(v) / 100 * size) + ' ml drunk' : '');
     return `<div class="bottle bottle-${k} bottle-extra"><label class="bname" for="xb-${x.id}"><b>${esc(name)}</b><small>${sub}</small></label>
       <span class="pct"><input id="xb-${x.id}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-extra="${x.id}" value="${esc(v)}" placeholder="0" aria-label="${esc(name)} percentage drunk"><span>%</span></span>
@@ -935,7 +937,7 @@ function buildExportRows() {
     const b = S.bottles[date] || {}, ds = drinksFor(date), ws = wakesFor(date);
     const caf = ds.filter(x => !drinkInfo(x.type)[2]);
     const ml = bottleMl(date);
-    const extras = extraBottlesFor(date).map(x => bottlePreset(x)[1] + ' ' + (x.pct || 0) + '%').join('; ');
+    const extras = extraBottlesFor(date).map(x => { const [, label, size] = bottlePreset(x); return label + ' (' + (size === 500 ? '500 ml' : '1 litre') + ') ' + (x.pct || 0) + '%'; }).join('; ');
     rows.push([date, dayName(date), b.morning || '', b.work || '', b.gym || '', extras, ml == null ? '' : ml]
       .concat(DRINKS.map(([type]) => ds.filter(x => x.type === type).length))
       .concat([caf.length, ds.length - caf.length, ds.length ? ds[ds.length - 1].time : '', caf.length ? caf[caf.length - 1].time : '',
@@ -1043,7 +1045,7 @@ function sheetHtml(s) {
   if (s.type === 'add-bottle') {
     return `<h2 class="sheet-title">Add another bottle</h2>
       <p class="note">Pick which bottle. It gets its own box for the percentage you drank.</p>
-      <div class="pick-list">${BOTTLES.map(([k, label, size]) => `<button type="button" class="pick bottle-pick bottle-${k}" data-act="add-extra" data-val="${k}">
+      <div class="pick-list">${EXTRA_BOTTLES.map(([k, label, size]) => `<button type="button" class="pick bottle-pick bottle-${k}" data-act="add-extra" data-val="${k}">
         <span class="pick-name">${label}</span><span class="size">${size === 500 ? '500 ml' : '1 litre'}</span></button>`).join('')}</div>`;
   }
   if (s.type === 'drink-edit') {
@@ -1276,7 +1278,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Updates ---------- */
 // Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
-const APP_VERSION = '15';
+const APP_VERSION = '16';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
