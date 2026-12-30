@@ -169,9 +169,12 @@ textarea:focus{outline:3px solid var(--purple);outline-offset:1px}
 .bottle-morning{background:var(--yellow)}
 .bottle-work{background:var(--blue)}
 .bottle-gym{background:var(--mint)}
-.bottle-extra{border-style:dashed;padding-right:8px}
-.bottle-x{flex:none;border:2px solid var(--line);background:var(--surface);width:34px;height:34px;border-radius:9px;display:grid;place-items:center;padding:0}
-.bottle-x svg{width:14px;height:14px;stroke:var(--text);stroke-width:3;fill:none;stroke-linecap:round}
+.bottle-extra{position:relative}
+/* A small remove button tucked into the top right corner, with a larger invisible tap area */
+.bottle-x{position:absolute;top:-11px;right:-11px;width:26px;height:26px;border:2px solid var(--line);background:var(--surface);border-radius:50%;display:grid;place-items:center;padding:0;z-index:1}
+.bottle-x::before{content:"";position:absolute;inset:-9px}
+.bottle-x svg{width:11px;height:11px;stroke:var(--text);stroke-width:3.4;fill:none;stroke-linecap:round}
+.bottle-x:active{background:var(--red)}
 .h2-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:30px 0 12px}
 .h2-row h2{margin:0}
 .add-btn{flex:none;width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--accent);box-shadow:var(--shadow-xs);display:grid;place-items:center;padding:0;transition:transform 80ms ease,box-shadow 80ms ease}
@@ -1273,7 +1276,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Updates ---------- */
 // Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
-const APP_VERSION = '14';
+const APP_VERSION = '15';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
