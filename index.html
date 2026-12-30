@@ -166,9 +166,19 @@ textarea:focus{outline:3px solid var(--purple);outline-offset:1px}
 /* Drinks */
 .bottles{margin-top:6px;display:flex;flex-direction:column;gap:12px}
 .bottle{display:flex;align-items:center;gap:12px;background:var(--surface);border:3px solid var(--line);box-shadow:var(--shadow-sm);border-radius:12px;padding:10px 12px 10px 14px}
-.bottle:nth-child(1){background:var(--yellow)}
-.bottle:nth-child(2){background:var(--blue)}
-.bottle:nth-child(3){background:var(--mint)}
+.bottle-morning{background:var(--yellow)}
+.bottle-work{background:var(--blue)}
+.bottle-gym{background:var(--mint)}
+.bottle-extra{border-style:dashed;padding-right:8px}
+.bottle-x{flex:none;border:2px solid var(--line);background:var(--surface);width:34px;height:34px;border-radius:9px;display:grid;place-items:center;padding:0}
+.bottle-x svg{width:14px;height:14px;stroke:var(--text);stroke-width:3;fill:none;stroke-linecap:round}
+.h2-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:30px 0 12px}
+.h2-row h2{margin:0}
+.add-btn{flex:none;width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--accent);box-shadow:var(--shadow-xs);display:grid;place-items:center;padding:0;transition:transform 80ms ease,box-shadow 80ms ease}
+.add-btn svg{width:24px;height:24px;stroke:var(--text);stroke-width:3;fill:none;stroke-linecap:round}
+.add-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+.bottle-pick{padding:14px 16px}
+.bottle-pick .size{font-weight:600;font-size:14px}
 .bottle .bname{flex:1;min-width:0}
 .bottle .bname b{display:block;font-weight:700;font-size:16px;line-height:1.25}
 .bottle .bname small{font-size:14px;font-weight:500}
@@ -771,13 +781,34 @@ function viewProgress() {
 /* ---------- Drinks and nights ---------- */
 const drinkInfo = type => DRINKS.find(d => d[0] === type) || [type, type, false];
 const nightKey = t => ((t || '') < '12:00' ? '1' : '0') + (t || '');   // after-midnight times sort after evening ones
-const drinksFor = date => S.drinks.filter(x => x.date === date).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+const isBottle = x => String(x.type || '').indexOf('bottle-') === 0;
+const drinksFor = date => S.drinks.filter(x => x.date === date && !isBottle(x)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+// Extra bottles added with the + by Bottles, in the order they were added.
+const extraBottlesFor = date => S.drinks.filter(x => x.date === date && isBottle(x)).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+const bottlePreset = x => BOTTLES.find(b => 'bottle-' + b[0] === x.type) || ['work', 'Bottle', 1000];
 const wakesFor = night => S.wakes.filter(w => w.night === night).sort((a, b) => nightKey(a.time).localeCompare(nightKey(b.time)));
 function bottleMl(date) {
   const b = S.bottles[date] || {};
   let ml = 0, any = false;
   BOTTLES.forEach(([k, , size]) => { if (b[k] !== '' && b[k] != null) { any = true; ml += Math.round((Number(b[k]) || 0) / 100 * size); } });
+  extraBottlesFor(date).forEach(x => { if (x.pct !== '' && x.pct != null) { any = true; ml += Math.round((Number(x.pct) || 0) / 100 * bottlePreset(x)[2]); } });
   return any ? ml : null;
+}
+function addExtraBottle(key) {
+  const preset = BOTTLES.find(b => b[0] === key); if (!preset) return;
+  const drink = { id: uid(), date: UI.drinkDate, time: UI.drinkDate === today() ? nowTime() : '', type: 'bottle-' + key, name: preset[1], pct: '', created: new Date().toISOString() };
+  S.drinks.push(drink); render();
+  save('addDrink', { drink });
+  toast('Added another ' + preset[1].toLowerCase(), () => removeDrink(drink.id, true));
+  setTimeout(() => { const i = document.querySelector('[data-extra="' + drink.id + '"]'); if (i) i.focus(); }, 80);
+}
+function setExtraPct(id, raw) {
+  const x = S.drinks.find(d => d.id === id); if (!x) return;
+  const clean = String(raw).replace(/[^0-9]/g, '');
+  const value = clean === '' ? '' : String(Math.min(999, parseInt(clean, 10)));
+  if (String(x.pct || '') === value) { render(); return; }
+  x.pct = value; render();
+  save('updateDrink', { drink: x });
 }
 function setBottle(date, field, raw) {
   const clean = String(raw).replace(/[^0-9]/g, '');
@@ -843,8 +874,18 @@ function viewDrinks() {
   const bottleRows = BOTTLES.map(([k, label, size]) => {
     const v = b[k] || '';
     const sub = (size === 500 ? '500 ml' : '1 litre') + (v !== '' ? ', ' + Math.round(Number(v) / 100 * size) + ' ml drunk' : '');
-    return `<label class="bottle"><span class="bname"><b>${label}</b><small>${sub}</small></span>
+    return `<label class="bottle bottle-${k}"><span class="bname"><b>${label}</b><small>${sub}</small></span>
       <span class="pct"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-bottle="${k}" value="${esc(v)}" placeholder="0" aria-label="${label} percentage drunk"><span>%</span></span></label>`;
+  }).join('');
+  const seen = {};
+  const extraRows = extraBottlesFor(d).map(x => {
+    const [k, label, size] = bottlePreset(x);
+    seen[k] = (seen[k] || 1) + 1;
+    const name = label + ' ' + seen[k], v = x.pct || '';
+    const sub = (size === 500 ? '500 ml' : '1 litre') + (v !== '' ? ', ' + Math.round(Number(v) / 100 * size) + ' ml drunk' : '');
+    return `<div class="bottle bottle-${k} bottle-extra"><label class="bname" for="xb-${x.id}"><b>${esc(name)}</b><small>${sub}</small></label>
+      <span class="pct"><input id="xb-${x.id}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-extra="${x.id}" value="${esc(v)}" placeholder="0" aria-label="${esc(name)} percentage drunk"><span>%</span></span>
+      <button type="button" class="bottle-x" data-act="remove-extra" data-id="${x.id}" aria-label="Remove ${esc(name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   }).join('');
   return `
   <header class="head">
@@ -852,9 +893,9 @@ function viewDrinks() {
     <button class="arrow" data-act="drink-prev" aria-label="Previous day">${chevron('l')}</button>
     <button class="arrow" data-act="drink-next" aria-label="Next day" ${isToday ? 'disabled' : ''}>${chevron('r')}</button>
   </header>
-  <h2>Bottles</h2>
+  <div class="h2-row"><h2>Bottles</h2><button type="button" class="add-btn" data-act="open-add-bottle" aria-label="Add another bottle"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
   <p class="note" style="margin:-4px 0 12px">Type how much of each bottle you drank, as a percentage.</p>
-  <div class="bottles">${bottleRows}</div>
+  <div class="bottles">${bottleRows}${extraRows}</div>
   <p class="water-total">${ml == null ? 'No water logged yet.' : 'Water: ' + ml.toLocaleString('en-GB') + ' ml'}</p>
 
   <h2>Hot drinks</h2>
@@ -883,7 +924,7 @@ function buildExportRows() {
   Object.keys(S.bottles).forEach(d => dates.add(d));
   S.drinks.forEach(x => dates.add(x.date));
   S.wakes.forEach(w => dates.add(w.night));
-  const head = ['Date', 'Day', 'Morning bottle %', 'Work bottle %', 'Gym bottle %', 'Water ml']
+  const head = ['Date', 'Day', 'Morning bottle %', 'Work bottle %', 'Gym bottle %', 'Extra bottles', 'Water ml']
     .concat(DRINKS.map(d => d[1]))
     .concat(['Caffeinated drinks', 'Decaf drinks', 'Last drink time', 'Last caffeinated time', 'Wake-ups that night', 'Wake-up times']);
   const rows = [head];
@@ -891,7 +932,8 @@ function buildExportRows() {
     const b = S.bottles[date] || {}, ds = drinksFor(date), ws = wakesFor(date);
     const caf = ds.filter(x => !drinkInfo(x.type)[2]);
     const ml = bottleMl(date);
-    rows.push([date, dayName(date), b.morning || '', b.work || '', b.gym || '', ml == null ? '' : ml]
+    const extras = extraBottlesFor(date).map(x => bottlePreset(x)[1] + ' ' + (x.pct || 0) + '%').join('; ');
+    rows.push([date, dayName(date), b.morning || '', b.work || '', b.gym || '', extras, ml == null ? '' : ml]
       .concat(DRINKS.map(([type]) => ds.filter(x => x.type === type).length))
       .concat([caf.length, ds.length - caf.length, ds.length ? ds[ds.length - 1].time : '', caf.length ? caf[caf.length - 1].time : '',
                ws.length, ws.map(w => w.time).join(' ')]));
@@ -994,6 +1036,12 @@ function sheetHtml(s) {
       </div>
       <button class="btn wide" data-act="save-meal">${s.isNew ? 'Add meal' : 'Save changes'}</button>
       ${s.isNew ? '' : `<button class="btn ghost wide" data-act="archive-meal" data-id="${s.id}">${m && m.archived ? 'Restore meal' : 'Archive meal'}</button>`}`;
+  }
+  if (s.type === 'add-bottle') {
+    return `<h2 class="sheet-title">Add another bottle</h2>
+      <p class="note">Pick which bottle. It gets its own box for the percentage you drank.</p>
+      <div class="pick-list">${BOTTLES.map(([k, label, size]) => `<button type="button" class="pick bottle-pick bottle-${k}" data-act="add-extra" data-val="${k}">
+        <span class="pick-name">${label}</span><span class="size">${size === 500 ? '500 ml' : '1 litre'}</span></button>`).join('')}</div>`;
   }
   if (s.type === 'drink-edit') {
     const d = S.drinks.find(x => x.id === s.id); if (!d) return '';
@@ -1162,6 +1210,9 @@ document.addEventListener('click', e => {
     case 'drink-prev': UI.drinkDate = addDays(UI.drinkDate, -1); render(); break;
     case 'drink-next': if (UI.drinkDate < today()) { UI.drinkDate = addDays(UI.drinkDate, 1); render(); } break;
     case 'add-drink': addDrink(val); break;
+    case 'open-add-bottle': openSheet({ type: 'add-bottle' }); break;
+    case 'add-extra': closeSheet(); addExtraBottle(val); break;
+    case 'remove-extra': removeDrink(id); break;
     case 'drink-detail': { const d = S.drinks.find(x => x.id === id); if (d) openSheet({ type: 'drink-edit', id, time: d.time || '12:00' }); break; }
     case 'save-drink': saveDrinkFromSheet(); break;
     case 'remove-drink': closeSheet(); removeDrink(id); break;
@@ -1177,6 +1228,7 @@ document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.act === 'dayoff') toggleDayOff(UI.viewDate);
   if (t.dataset.bottle) setBottle(UI.drinkDate, t.dataset.bottle, t.value);
+  if (t.dataset.extra) setExtraPct(t.dataset.extra, t.value);
   if (t.id === 'cam' && t.files && t.files[0]) {
     const file = t.files[0]; t.value = '';
     try {
@@ -1207,7 +1259,7 @@ document.addEventListener('keydown', e => {
   else if (UI.sheet.type === 'meal' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.bottle) { e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.bottle || e.target.dataset.extra)) { e.preventDefault(); e.target.blur(); }
 });
 // Coming back to the app on a new day jumps Today forward.
 let lastDay = today();
@@ -1221,7 +1273,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Updates ---------- */
 // Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
-const APP_VERSION = '13';
+const APP_VERSION = '14';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
