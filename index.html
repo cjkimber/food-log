@@ -507,7 +507,6 @@ function setPlanTime(id, time) {
 }
 // The time shown in a time box: now for today, otherwise the planned time.
 const defaultEatTime = (date, planned) => date === today() ? nowTime() : (planned || '12:00');
-const plannedFor = l => { const p = l.planId && S.plan.find(x => x.id === l.planId); return p && p.time ? p.time : ''; };
 
 function setPlan(date, items) {
   S.plan = S.plan.filter(p => p.date !== date).concat(items);
@@ -597,9 +596,8 @@ function seg(options, current, act) {
 function logBox(l, mini) {
   const cls = 'box ' + (l.kind === 'bank' ? 'green' : 'red') + (mini ? ' mini' : '');
   if (mini) return `<span class="${cls}">${esc(l.name)}</span>`;
-  const pt = plannedFor(l), n = l.kind === 'bank' ? eatenNumber(l) : '';
-  const planNote = pt && pt !== l.time ? 'planned ' + pt : '';
-  const detail = (n ? slotName(n) + ', ' : '') + (l.time ? 'ate ' + l.time : 'no time') + (planNote ? ' (' + planNote + ')' : '') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
+  const n = l.kind === 'bank' ? eatenNumber(l) : '';
+  const detail = (n ? slotName(n) + ', ' : '') + (l.time ? 'ate ' + l.time : 'no time') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
   return `<button type="button" class="${cls}" data-act="log-detail" data-id="${l.id}">${esc(l.name)}<small>${detail}</small></button>`;
 }
 
@@ -975,7 +973,7 @@ function sheetHtml(s) {
       ${pu ? `<img class="photo" src="${esc(pu)}" alt="">` : ''}
       <div class="detail-lines">
         <p>${l.kind === 'bank' ? 'From your meals' : 'Something else'}${l.planId ? ', prepped the day before' : ''}</p>
-        <p>${[l.kind === 'bank' ? slotName(eatenNumber(l)) : '', nice(l.date)].filter(Boolean).join(', ')}${plannedFor(l) ? ', planned for ' + plannedFor(l) : ''}</p>
+        <p>${[l.kind === 'bank' ? slotName(eatenNumber(l)) : '', nice(l.date)].filter(Boolean).join(', ')}</p>
         ${l.reason ? `<p>Reason: ${esc(l.reason)}</p>` : ''}
       </div>
       <label class="field"><span>Time you ate it</span><input type="time" data-field="time" value="${esc(s.time || '')}"></label>
@@ -1223,7 +1221,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Updates ---------- */
 // Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
-const APP_VERSION = '12';
+const APP_VERSION = '13';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
