@@ -429,12 +429,6 @@ function eatenNumber(l) {
   const i = meals.findIndex(x => x.id === l.id);
   return i < 0 ? '' : String(i + 1);
 }
-// The meal number it had on the plan, if it was planned under a different number.
-function plannedAs(l) {
-  const p = l.planId && S.plan.find(x => x.id === l.planId);
-  const n = eatenNumber(l);
-  return p && p.slot && String(p.slot) !== n ? String(p.slot) : '';
-}
 const slotKey = x => (x.slot ? String(x.slot) : '9') + (x.time || '99:99') + (x.created || '');
 const planFor = date => S.plan.filter(p => p.date === date).sort((a, b) => slotKey(a).localeCompare(slotKey(b)));
 function useCounts() { const c = {}; S.log.forEach(l => { if (l.mealId) c[l.mealId] = (c[l.mealId] || 0) + 1; }); return c; }
@@ -603,8 +597,8 @@ function seg(options, current, act) {
 function logBox(l, mini) {
   const cls = 'box ' + (l.kind === 'bank' ? 'green' : 'red') + (mini ? ' mini' : '');
   if (mini) return `<span class="${cls}">${esc(l.name)}</span>`;
-  const pt = plannedFor(l), n = l.kind === 'bank' ? eatenNumber(l) : '', pa = l.kind === 'bank' ? plannedAs(l) : '';
-  const planNote = [pa ? 'planned as ' + slotName(pa) : '', pt && pt !== l.time ? (pa ? pt : 'planned ' + pt) : ''].filter(Boolean).join(', ');
+  const pt = plannedFor(l), n = l.kind === 'bank' ? eatenNumber(l) : '';
+  const planNote = pt && pt !== l.time ? 'planned ' + pt : '';
   const detail = (n ? slotName(n) + ', ' : '') + (l.time ? 'ate ' + l.time : 'no time') + (planNote ? ' (' + planNote + ')' : '') + (l.kind === 'off' && l.reason ? ', ' + esc(l.reason.toLowerCase()) : '');
   return `<button type="button" class="${cls}" data-act="log-detail" data-id="${l.id}">${esc(l.name)}<small>${detail}</small></button>`;
 }
@@ -981,7 +975,7 @@ function sheetHtml(s) {
       ${pu ? `<img class="photo" src="${esc(pu)}" alt="">` : ''}
       <div class="detail-lines">
         <p>${l.kind === 'bank' ? 'From your meals' : 'Something else'}${l.planId ? ', prepped the day before' : ''}</p>
-        <p>${[l.kind === 'bank' ? slotName(eatenNumber(l)) : '', nice(l.date)].filter(Boolean).join(', ')}${plannedAs(l) ? ', planned as ' + slotName(plannedAs(l)) : ''}${plannedFor(l) ? ', planned for ' + plannedFor(l) : ''}</p>
+        <p>${[l.kind === 'bank' ? slotName(eatenNumber(l)) : '', nice(l.date)].filter(Boolean).join(', ')}${plannedFor(l) ? ', planned for ' + plannedFor(l) : ''}</p>
         ${l.reason ? `<p>Reason: ${esc(l.reason)}</p>` : ''}
       </div>
       <label class="field"><span>Time you ate it</span><input type="time" data-field="time" value="${esc(s.time || '')}"></label>
@@ -1229,7 +1223,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Updates ---------- */
 // Phones keep a saved copy of the app for a while. When a newer version is on GitHub, load it.
-const APP_VERSION = '11';
+const APP_VERSION = '12';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
